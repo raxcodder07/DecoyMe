@@ -1,6 +1,6 @@
 import { useEffect, useState, type PointerEvent } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, ArrowRight, Check, ChevronDown, ChevronUp, CircleHelp, Eye, EyeOff, Languages, LockKeyhole, MessageCircle, Mic2, Monitor, Pause, Play, Settings2, ShieldCheck, Sparkles, X } from "lucide-react";
+import { Activity, ArrowRight, Check, ChevronDown, ChevronUp, CircleHelp, Eye, EyeOff, Languages, LockKeyhole, MessageCircle, Mic2, Monitor, Pause, Play, Settings2, ShieldCheck, X } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { command, native } from "../lib/tauri";
 
@@ -291,7 +291,7 @@ function App() {
   return <div className={`shell ${view}`}>
     <AnimatePresence mode="wait">
       {view === "setup" && <motion.main key="setup" className="setup-card" initial={{ opacity: 0, y: 14, scale: .985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: .98 }} transition={{ duration: .28 }}>
-        <header className="brand"><div className="brand-mark"><Sparkles size={17}/></div><span>DECOYME</span><span className="local-tag"><LockKeyhole size={11}/> PRIVATE BY DESIGN</span></header>
+        <header className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span><span className="local-tag"><LockKeyhole size={11}/> PRIVATE BY DESIGN</span></header>
         <div className="setup-heading"><div className="eyebrow">YOUR PERSONAL REPLY COMPANION</div><h1>Let’s make it<br/><span>sound like you.</span></h1><p>Connect a vision model and set the tone. Your setup stays on this device.</p></div>
         <section className="form-section">
           <div className="section-title"><span className="step">01</span><div><b>AI connection</b><small>Choose a model that can understand images</small></div></div>
@@ -317,7 +317,7 @@ function App() {
         </motion.div>
       </motion.main>}
       {view === "main" && <motion.main key="main" className="main-panel" initial={{opacity:0,x:12}} animate={{opacity:1,x:0}} exit={{opacity:0,x:8}}>
-        <header className="panel-top"><div className="brand"><div className="brand-mark"><Sparkles size={15}/></div><span>DECOYME</span></div><button className="icon-btn close" onClick={closeMain}><X size={17}/></button></header>
+        <header className="panel-top"><div className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span></div><button className="icon-btn close" onClick={closeMain}><X size={17}/></button></header>
         <div className="panel-title"><div className="eyebrow">YOUR SPACE</div><h2>Make it yours.</h2><p>You're always in control of what gets sent.</p></div>
         <nav className="tabs">{["Persona","AI connection","Calibration","Safety","Activity"].map((t,i)=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{[<MessageCircle size={14}/>,<Mic2 size={14}/>,<Monitor size={14}/>,<ShieldCheck size={14}/>,<Activity size={14}/>][i]}{t}</button>)}</nav>
         <AnimatePresence mode="wait"><motion.section key={tab} className="tab-content" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}}>

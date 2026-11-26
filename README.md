@@ -1,26 +1,38 @@
-# DecoyMe
+<div align="center">
+  <img src="assets/decoyme-banner.svg" alt="DecoyMe — a calmer way to keep conversations moving" width="100%" />
+  <br />
+  <p><strong>Local-first desktop reply assistance that learns your tone and keeps you in control.</strong></p>
+  <p>
+    <a href="https://github.com/raxcodder07/DecoyMe/blob/main/LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/raxcodder07/DecoyMe?style=flat-square&color=8ed4a6"></a>
+    <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white">
+    <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black">
+    <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-66776c?style=flat-square">
+  </p>
+</div>
 
-Local-first Tauri v2 desktop app for Windows and Linux. It includes provider
-setup, OS keychain storage, per-display calibrated screen-region capture, change-based
-vision monitoring, reply suggestions, optional automatic sending, a system
-tray, and the emergency-stop shortcut.
+## Meet DecoyMe
 
-## Safety and screen capture
+DecoyMe watches a chat area you choose, asks your configured AI provider to understand new messages, and suggests replies in your voice. Review and send replies yourself, or turn on optional auto-send when you are ready.
 
-Automatic region detection sends one full-screen image to the configured vision provider only after the user clicks Auto-detect. Manual calibration is available as a fallback. Calibration is saved separately per display. Monitoring captures only the selected region and starts only after the user clicks Start. Automatic sending is
-off by default and must be enabled in Safety settings. When enabled, DecoyMe
-waits the configured 1.5–3 second delay, clicks the marked composer point, pastes the proposed reply, and presses Enter. Select the conversation region and click the exact
-composer location before saving calibration. Sensitive or uncertain decisions pause the session. Use the
-notch Stop control or `Ctrl+Shift+X` to stop immediately. Clipboard restoration
-is best-effort because some desktops do not allow clipboard reads.
+It is a native desktop app built with Tauri, React, and Rust. Your settings stay on your device, while message analysis is sent to the AI provider you configure.
 
-## Prerequisites
+## Why it feels different
 
-- Node.js 20+ and npm
-- Rust stable and the Tauri v2 prerequisites for your platform
+- **Your tone, your context.** Set a persona, preferred reply length, language, and personal context so suggestions feel more like you.
+- **Works with your model.** Connect supported providers including OpenAI, Anthropic, OpenRouter, Gemini-compatible APIs, DeepSeek, Mistral, xAI, Groq, NVIDIA, Ollama, or a custom endpoint.
+- **You choose the boundaries.** Select a chat region and composer location, review suggestions, and keep automatic sending off until you explicitly enable it.
+- **A fast stop is always close.** Stop monitoring from the floating control or use `Ctrl+Shift+X`.
+- **Desktop-first and local-first.** Preferences stay on your computer; API credentials use the operating system credential store.
 
-Ubuntu/Debian build packages commonly required by Tauri, screen capture, and
-desktop input:
+## Get started
+
+### Requirements
+
+- Node.js 20 or newer and npm
+- Rust stable
+- The [Tauri v2 prerequisites](https://tauri.app/start/prerequisites/) for your operating system
+
+Ubuntu/Debian packages commonly required for development:
 
 ```sh
 sudo apt update
@@ -31,38 +43,48 @@ sudo apt install build-essential curl wget file libssl-dev \
   libwayland-dev libxtst-dev
 ```
 
-Wayland compositors may restrict global screenshots, pointer control, and
-always-on-top placement. DecoyMe does not bypass those controls. Grant screen
-capture permissions when prompted; X11/XWayland may be needed for input
-automation on some systems.
-
-## Run
+### Run locally
 
 ```sh
+git clone https://github.com/raxcodder07/DecoyMe.git
+cd DecoyMe
 npm install
 npm run tauri dev
 ```
 
-Frontend-only preview: `npm run dev`. Screen capture and desktop input require
-the native Tauri runtime.
+To preview only the web interface, run `npm run dev`. Screen capture and desktop input need the native Tauri runtime.
 
-## Build and package
+## Set up your first chat
+
+1. Choose a provider, model, and API key. Test the connection before continuing.
+2. Open **Settings → Persona** to adjust your style and add personal chat context.
+3. Open **Settings → Calibration** and select the chat area. Mark the composer location precisely, then save.
+4. Start DecoyMe. Check the first suggestions and tune your persona or context as needed.
+5. If you want unattended sending, enable **Auto-send** in Safety settings. It is off by default.
+
+## Privacy and safety
+
+DecoyMe only monitors after you start it. Automatic region detection sends one full-screen preview to your configured vision provider when you click **Auto-detect**. After calibration, monitoring captures only the selected region. Screen images are held in memory and are not saved by DecoyMe.
+
+When analyzing messages, DecoyMe sends the selected region, your configured context, and recent in-session reply context to your selected provider. Review that provider's privacy and retention terms before use. API keys are stored in the operating system credential store (Windows Credential Manager or Linux Secret Service). A working desktop keyring is required.
+
+Automatic sending is off by default. If enabled, DecoyMe waits the configured delay, clicks the saved composer position, pastes the reply, and presses Enter. Check the calibration carefully and keep the emergency stop shortcut handy. Uncertain or sensitive messages can be paused for your attention. Clipboard restoration is best-effort because some desktops restrict clipboard reads.
+
+Wayland compositors may restrict screenshots, pointer control, or always-on-top windows. DecoyMe does not bypass those protections. Grant screen capture access when prompted; some input automation may require X11/XWayland.
+
+## Build
 
 ```sh
 npm run build
 npm run tauri build
 ```
 
-Tauri bundle targets are configured for AppImage, deb, MSI, and NSIS. Build and
-signing requirements vary by operating system. Linux behavior and Windows
-window positioning still require native-device verification.
+Bundle targets are configured for AppImage, deb, MSI, and NSIS. Packaging and signing requirements differ by operating system. Linux behavior and Windows window positioning still need verification on native devices.
 
-## Data handling
+## Contributing
 
-Non-secret preferences use the Tauri store. API keys are kept in the operating
-system credential store (Windows Credential Manager / Linux Secret Service);
-availability of a desktop keyring is required. Selected screen regions are
-held in memory for analysis and are not saved. Optional user-provided chat
-context is saved with local preferences and sent to the configured provider
-alongside the selected region when analyzing messages. The rolling eight-reply
-context and activity entries exist only in memory during the app session.
+Issues and pull requests are welcome. For a bug report, include your operating system, steps to reproduce, and relevant error text. **Never include API keys, private messages, or unredacted screenshots.**
+
+## License
+
+DecoyMe is available under the [MIT License](LICENSE).
