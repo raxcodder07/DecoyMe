@@ -1,0 +1,182 @@
+//! Explicitly calibrated screen-region capture.
+//!
+//! Captures feed a suggestion flow or the opt-in auto-send flow after the user
+//! starts monitoring and calibrates the target.
+use image::{DynamicImage, ImageFormat, RgbaImage};
+use serde::{Deserialize, Serialize};
+use std::io::Cursor;
+use xcap::Monitor;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Calibration {
+    pub monitor_id: u32,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub screen_width: u32,
+    pub screen_height: u32,
+    #[serde(default)]
+    pub input_x: Option<u32>,
+    #[serde(default)]
+    pub input_y: Option<u32>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenPreview {
+    pub data_url: String,
+    pub width: u32,
+    pub height: u32,
+    pub monitor_id: u32,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayInfo {
+    pub id: u32,
+    pub name: String,
+    pub width: u32,
+    pub height: u32,
+    pub is_primary: bool,
+}
+
+pub fn displays() -> Result<Vec<DisplayInfo>, String> {
+    Monitor::all()
+        .map_err(|e| format!("Could not list displays: {e}"))
+        .map(|monitors| {
+            monitors
+                .into_iter()
+                .map(|monitor| DisplayInfo {
+                    id: monitor.id(),
+                    name: monitor.name().to_string(),
+                    width: monitor.width(),
+                    height: monitor.height(),
+                    is_primary: monitor.is_primary(),
+                })
+                .collect()
+        })
+}
+
+pub fn primary_monitor() -> Result<Monitor, String> {
+    Monitor::all()
+        .map_err(|e| format!("Could not list displays: {e}"))?
+        .into_iter()
+        .find(Monitor::is_primary)
+        .or_else(|| Monitor::all().ok()?.into_iter().next())
+        .ok_or_else(|| "No display is available for screen capture.".to_string())
+}
+
+pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
+    let monitors = Monitor::all().map_err(|e| format!("Could not list displays: {e}"))?;
+    let monitor = match monitor_id {
+        Some(id) => monitors
+            .into_iter()
+            .find(|monitor| monitor.id() == id)
+            .ok_or_else(|| {
+                "The selected display is no longer connected. Choose another display.".to_string()
+            })?,
+        None => monitors
+            .into_iter()
+            .find(Monitor::is_primary)
+            .or_else(|| Monitor::all().ok()?.into_iter().next())
+            .ok_or_else(|| "No display is available for screen capture.".to_string())?,
+    };
+    let image = monitor
+        .capture_image()
+        .map_err(|e| format!("Screen capture failed: {e}"))?;
+    Ok(ScreenPreview {
+        data_url: png_data_url(&image)?,
+        width: image.width(),
+        height: image.height(),
+        monitor_id: monitor.id(),
+    })
+}
+
+pub fn capture_region(calibration: &Calibration) -> Result<DynamicImage, String> {
+    let monitor = Monitor::all()
+        .map_err(|e| format!("Could not list displays: {e}"))?
+        .into_iter()
+        .find(|m| m.id() == calibration.monitor_id)
+        .ok_or_else(|| {
+            "The calibrated display is no longer connected. Calibrate again.".to_string()
+        })?;
+    let screen = monitor
+        .capture_image()
+        .map_err(|e| format!("Screen capture failed: {e}"))?;
+    validate(calibration, screen.width(), screen.height())?;
+    let crop = image::imageops::crop_imm(
+        &screen,
+        calibration.x,
+        calibration.y,
+        calibration.width,
+        calibration.height,
+    )
+    .to_image();
+    Ok(DynamicImage::ImageRgba8(crop))
+}
+
+pub fn validate(c: &Calibration, screen_width: u32, screen_height: u32) -> Result<(), String> {
+    if c.width < 80 || c.height < 40 {
+        return Err("Select a region at least 80 × 40 pixels.".into());
+    }
+    if c.x.saturating_add(c.width) > screen_width || c.y.saturating_add(c.height) > screen_height {
+        return Err("The selected region is outside the display. Calibrate again.".into());
+    }
+    match (c.input_x, c.input_y) {
+        (Some(x), Some(y)) if x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height => {}
+        (None, None) => {}
+        _ => return Err("Click position must be inside the selected chat region.".into()),
+    }
+    Ok(())
+}
+
+pub fn png_data_url(image: &RgbaImage) -> Result<String, String> {
+    let mut bytes = Cursor::new(Vec::new());
+    DynamicImage::ImageRgba8(image.clone())
+        .write_to(&mut bytes, ImageFormat::Png)
+        .map_err(|e| format!("Could not encode screen preview: {e}"))?;
+    Ok(format!(
+        "data:image/png;base64,{}",
+        base64::encode(bytes.into_inner())
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn selection() -> Calibration {
+        Calibration {
+            monitor_id: 1,
+            x: 10,
+            y: 20,
+            width: 100,
+            height: 50,
+            screen_width: 800,
+            screen_height: 600,
+            input_x: None,
+            input_y: None,
+        }
+    }
+
+    #[test]
+    fn rejects_tiny_regions() {
+        let mut c = selection();
+        c.width = 20;
+        assert!(validate(&c, 800, 600).is_err());
+    }
+
+    #[test]
+    fn rejects_selections_outside_the_display() {
+        let mut c = selection();
+        c.x = 790;
+        assert!(validate(&c, 800, 600).is_err());
+    }
+
+    #[test]
+    fn accepts_valid_region() {
+        assert!(validate(&selection(), 800, 600).is_ok());
+    }
+}

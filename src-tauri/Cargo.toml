@@ -1,0 +1,30 @@
+[package]
+name = "decoyme"
+version = "0.1.0"
+description = "Local-first desktop reply companion"
+authors = ["DecoyMe"]
+edition = "2021"
+
+[lib]
+name = "decoyme_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-store = "2"
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["time", "sync", "macros"] }
+sha2 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+keyring = { version = "3", features = ["linux-native", "windows-native"] }
+image = "0.25"
+url = "2"
+xcap = "0.3.3"
+base64 = "0.13"
+arboard = { version = "3.7", default-features = false }
+enigo = { version = "0.2.1", default-features = false, features = ["wayland", "x11rb"] }
