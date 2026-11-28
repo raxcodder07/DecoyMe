@@ -1,14 +1,15 @@
-<div align="center">
-  <img src="assets/decoyme-banner.svg" alt="DecoyMe — a calmer way to keep conversations moving" width="100%" />
-  <br />
-  <p><strong>Local-first desktop reply assistance that learns your tone and keeps you in control.</strong></p>
-  <p>
-    <a href="https://github.com/raxcodder07/DecoyMe/blob/main/LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/raxcodder07/DecoyMe?style=flat-square&color=8ed4a6"></a>
-    <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white">
-    <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black">
-    <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-66776c?style=flat-square">
-  </p>
-</div>
+# DecoyMe
+
+![DecoyMe — a calmer way to keep conversations moving](assets/decoyme-banner.svg)
+
+**Local-first desktop reply assistance that learns your tone and keeps you in control.**
+
+[![MIT License](https://img.shields.io/github/license/raxcodder07/DecoyMe?style=flat-square&color=8ed4a6)](https://github.com/raxcodder07/DecoyMe/blob/main/LICENSE)
+![Tauri 2](https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white)
+![React 18](https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=black)
+![Platforms: Windows and Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-66776c?style=flat-square)
+
+---
 
 ## Download & Install
 
