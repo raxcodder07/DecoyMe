@@ -10,6 +10,18 @@
   </p>
 </div>
 
+## Download & Install
+
+**[Latest Release →](https://github.com/raxcodder07/DecoyMe/releases/latest)**
+
+| Platform | Download | Install |
+|----------|----------|---------|
+| **Windows** | `.msi` or `.exe` | Run installer → *More info → Run anyway* if SmartScreen appears |
+| **Linux (Debian/Ubuntu)** | `.deb` | `sudo apt install ./DecoyMe_*_amd64.deb` |
+| **Linux (Portable)** | `.AppImage` | `chmod +x ./DecoyMe_*_amd64.AppImage && ./DecoyMe_*_amd64.AppImage`<br>*(Ubuntu 24.04+: `sudo apt install libfuse2t64` if needed)* |
+
+---
+
 ## Meet DecoyMe
 
 DecoyMe watches a chat area you choose, asks your configured AI provider to understand new messages, and suggests replies in your voice. Review and send replies yourself, or turn on optional auto-send when you are ready.
