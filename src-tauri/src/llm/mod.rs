@@ -230,7 +230,9 @@ pub async fn locate_chat_region(
     let cleaned = strip_json_fence(&content);
     let target: ChatTarget = serde_json::from_str(cleaned)
         .map_err(|error| format!("Vision target detection returned invalid JSON: {error}"))?;
-    if target.confidence < 0.75 || target.width < 80 || target.height < 40 {
+    const MIN_WIDTH: u32 = 60;
+    const MIN_HEIGHT: u32 = 30;
+    if target.confidence < 0.75 || target.width < MIN_WIDTH || target.height < MIN_HEIGHT {
         return Ok(None);
     }
     let calibration = crate::monitor::Calibration {

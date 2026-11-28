@@ -118,16 +118,23 @@ pub fn capture_region(calibration: &Calibration) -> Result<DynamicImage, String>
 }
 
 pub fn validate(c: &Calibration, screen_width: u32, screen_height: u32) -> Result<(), String> {
-    if c.width < 80 || c.height < 40 {
-        return Err("Select a region at least 80 × 40 pixels.".into());
+    const MIN_WIDTH: u32 = 60;
+    const MIN_HEIGHT: u32 = 30;
+    if c.width < MIN_WIDTH || c.height < MIN_HEIGHT {
+        return Err(format!("Select a region at least {} × {} pixels.", MIN_WIDTH, MIN_HEIGHT));
     }
     if c.x.saturating_add(c.width) > screen_width || c.y.saturating_add(c.height) > screen_height {
         return Err("The selected region is outside the display. Calibrate again.".into());
     }
+    // Allow composer position outside the region (for chat layouts where composer is below/beside messages)
     match (c.input_x, c.input_y) {
-        (Some(x), Some(y)) if x >= c.x && x < c.x + c.width && y >= c.y && y < c.y + c.height => {}
+        (Some(x), Some(y)) => {
+            if x >= screen_width || y >= screen_height {
+                return Err("Click position is outside the display. Choose a point on the screen.".into());
+            }
+        }
         (None, None) => {}
-        _ => return Err("Click position must be inside the selected chat region.".into()),
+        _ => return Err("Both input coordinates must be provided together.".into()),
     }
     Ok(())
 }

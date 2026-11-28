@@ -26,6 +26,100 @@ const providerEndpoints: Record<string, string> = {
 };
 const providers = ["OpenAI", "Anthropic", "OpenRouter", "Gemini compatible", "DeepSeek", "Mistral", "xAI", "Groq", "NVIDIA", "Ollama", "Custom"];
 
+const MIN_REGION_WIDTH = 60;
+const MIN_REGION_HEIGHT = 30;
+
+function ComposerLine({ calibration, preview }: { calibration: Calibration; preview: Preview }) {
+  const regionCenterX = calibration.x + calibration.width / 2;
+  const regionCenterY = calibration.y + calibration.height / 2;
+  const dx = (calibration.inputX ?? 0) - regionCenterX;
+  const dy = (calibration.inputY ?? 0) - regionCenterY;
+  const lineLeft = Math.min(calibration.inputX ?? 0, regionCenterX) / preview.width * 100;
+  const lineTop = Math.min(calibration.inputY ?? 0, regionCenterY) / preview.height * 100;
+  const lineWidth = Math.abs(dx) / preview.width * 100;
+  const lineHeight = Math.abs(dy) / preview.height * 100;
+  const x2 = dx / preview.width * 100;
+  const y2 = dy / preview.height * 100;
+
+  return (
+    <svg className="composer-line outside-region" style={{
+      left: `${lineLeft}%`,
+      top: `${lineTop}%`,
+      width: `${lineWidth}%`,
+      height: `${lineHeight}%`,
+      position: 'absolute',
+      pointerEvents: 'none',
+    }}>
+      <line x1="0" y1="0" x2={`${x2}%`} y2={`${y2}%`} />
+    </svg>
+  );
+}
+
+function ComposerMarker({ calibration, preview, isOutside }: { calibration: Calibration; preview: Preview; isOutside: boolean }) {
+  return (
+    <div
+      className={`composer-marker ${isOutside ? 'outside-region' : ''}`}
+      style={{
+        left: `${(calibration.inputX ?? 0) / preview.width * 100}%`,
+        top: `${(calibration.inputY ?? 0) / preview.height * 100}%`,
+      }}
+    />
+  );
+}
+
+function SelectionRect({ calibration, preview, isTooSmall }: { calibration: Calibration; preview: Preview; isTooSmall: boolean }) {
+  return (
+    <div
+      className={`selection-rect ${isTooSmall ? 'too-small' : 'valid'}`}
+      style={{
+        left: `${calibration.x / preview.width * 100}%`,
+        top: `${calibration.y / preview.height * 100}%`,
+        width: `${calibration.width / preview.width * 100}%`,
+        height: `${calibration.height / preview.height * 100}%`,
+      }}
+    />
+  );
+}
+
+function CalibrationPreview({ preview, calibration, markingComposer, MIN_REGION_WIDTH, MIN_REGION_HEIGHT, onPointerDown, onPointerMove, onPointerUp, onPointerCancel }: { preview: Preview | null; calibration: Calibration | null; markingComposer: boolean; MIN_REGION_WIDTH: number; MIN_REGION_HEIGHT: number; onPointerDown: (e: PointerEvent<HTMLImageElement>) => void; onPointerMove: (e: PointerEvent<HTMLImageElement>) => void; onPointerUp: (e: PointerEvent<HTMLImageElement>) => void; onPointerCancel: () => void }) {
+  if (!preview) return null;
+
+  const p = preview; // non-null after check
+  const isTooSmall = calibration && (calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT);
+  const isOutside = calibration && calibration.inputX != null && calibration.inputY != null && (
+    calibration.inputX < calibration.x ||
+    calibration.inputX >= calibration.x + calibration.width ||
+    calibration.inputY < calibration.y ||
+    calibration.inputY >= calibration.y + calibration.height
+  );
+
+  return (
+    <div className="preview-frame">
+      <img
+        src={p.dataUrl}
+        alt="Screen preview for choosing the chat area"
+        draggable={false}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
+      />
+      {calibration && calibration.width > 0 && (
+        <>
+          <SelectionRect calibration={calibration} preview={p} isTooSmall={!!isTooSmall} />
+          {calibration.inputX != null && calibration.inputY != null && (
+            <>
+              {isOutside && <ComposerLine calibration={calibration} preview={p} />}
+              <ComposerMarker calibration={calibration} preview={p} isOutside={!!isOutside} />
+            </>
+          )}
+          {markingComposer && <div className="calibration-hint">Click the chat composer (can be outside the message region)</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
 function App() {
   const [view, setView] = useState<View>(() => new URLSearchParams(location.search).get("view") as View || "setup");
   const [tab, setTab] = useState("Persona");
@@ -64,8 +158,6 @@ function App() {
     const initialTab = new URLSearchParams(location.search).get("tab");
     if (initialTab) setTab(initialTab);
     if (v === "notch" || v === "main") setView(v);
-    // A shared bundle backs three native windows. Loading saved settings must
-    // not replace the explicitly requested main/settings view with the notch.
     if (native) command<Config | null>("load_config").then(c => {
       if (c) setConfig({ ...defaults, ...c });
     }).catch(() => {});
@@ -231,21 +323,17 @@ function App() {
     }
   };
   const selectComposer = (event: PointerEvent<HTMLImageElement>) => {
-    if (!preview || !calibration || calibration.width < 80 || calibration.height < 40) return;
+    if (!preview || !calibration || calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const inputX = Math.max(0, Math.min(preview.width, Math.round((event.clientX - bounds.left) * preview.width / bounds.width)));
     const inputY = Math.max(0, Math.min(preview.height, Math.round((event.clientY - bounds.top) * preview.height / bounds.height)));
-    if (inputX < calibration.x || inputX >= calibration.x + calibration.width || inputY < calibration.y || inputY >= calibration.y + calibration.height) {
-      setError("Choose a point inside the selected chat region.");
-      return;
-    }
     setCalibration(current => current ? {...current, inputX, inputY} : current);
     setMarkingComposer(false);
     setError("");
   };
   const saveCalibration = async () => {
-    if (!calibration || calibration.width < 80 || calibration.height < 40) {
-      setError("Drag a region at least 80 × 40 pixels around the chat conversation.");
+    if (!calibration || calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT) {
+      setError(`Drag a region at least ${MIN_REGION_WIDTH} × ${MIN_REGION_HEIGHT} pixels around the chat conversation.`);
       return;
     }
     if (config.autoSend && (calibration.inputX == null || calibration.inputY == null)) {
@@ -288,48 +376,162 @@ function App() {
     resizeNotch(next);
   };
 
-  return <div className={`shell ${view}`}>
-    <AnimatePresence mode="wait">
-      {view === "setup" && <motion.main key="setup" className="setup-card" initial={{ opacity: 0, y: 14, scale: .985 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: .98 }} transition={{ duration: .28 }}>
-        <header className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span><span className="local-tag"><LockKeyhole size={11}/> PRIVATE BY DESIGN</span></header>
-        <div className="setup-heading"><div className="eyebrow">YOUR PERSONAL REPLY COMPANION</div><h1>Let’s make it<br/><span>sound like you.</span></h1><p>Connect a vision model and set the tone. Your setup stays on this device.</p></div>
-        <section className="form-section">
-          <div className="section-title"><span className="step">01</span><div><b>AI connection</b><small>Choose a model that can understand images</small></div></div>
-          <div className="field-row"><label className="field"><span>PROVIDER</span><div className="select-wrap"><select value={config.provider} onChange={e => updateProvider(e.target.value)}>{providers.map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label><label className="field"><span>MODEL</span><div className="model-control">{models.length ? <select className="model-select" value={config.model} onChange={e => update("model", e.target.value)}>{models.map(model => <option key={model} value={model}>{model}</option>)}</select> : <input value={config.model} onChange={e => update("model", e.target.value)} placeholder="Enter model ID"/>}<button className="load-models-btn" onClick={loadModels} disabled={loadingModels || (!config.apiKey.trim() && config.provider !== "Ollama")}>{loadingModels ? "…" : "Load"}</button></div></label></div>
-          <label className="field full"><span>API ENDPOINT</span><input value={config.endpoint} onChange={e => update("endpoint", e.target.value)} placeholder="https://api.openai.com/v1"/></label>
-          {config.provider !== "Ollama" && <label className="field full"><span>API KEY</span><div className="secret"><input type={showKey ? "text" : "password"} value={config.apiKey} onChange={e => update("apiKey", e.target.value)} placeholder="Paste your key"/><button className="icon-btn" onClick={() => setShowKey(!showKey)} aria-label="Toggle key visibility">{showKey ? <EyeOff size={15}/> : <Eye size={15}/>}</button></div></label>}
-          <button className={`test-btn ${tested ? "success" : ""}`} onClick={test} disabled={testing}><span>{testing ? <span className="spinner"/> : tested ? <Check size={15}/> : <Activity size={15}/>}</span>{testing ? "Checking vision connection…" : tested ? "Vision connection verified" : "Test connection"}<span className="test-tail">{tested ? `${connectionLatency??"—"} ms` : "OPTIONAL"}</span></button>
-        </section>
-        <section className="form-section personality">
-          <div className="section-title"><span className="step">02</span><div><b>Your personality</b><small>Small details make it feel like you</small></div></div>
-          <label className="field full"><span>LANGUAGE</span><div className="select-wrap"><Languages size={15}/><select value={config.language} onChange={e => update("language", e.target.value)}>{["Match the conversation","English","Hinglish","Hindi","Spanish"].map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label>
-          <label className="field full"><span>HOW SHOULD IT SOUND?</span><textarea value={config.persona} onChange={e => update("persona", e.target.value)} rows={2}/></label>
-          <div className="chips">{["Chill & short","Playful","Casual Hinglish","Polite & busy"].map((x,i)=><button key={x} onClick={()=>update("persona",["Keep replies chill, short, and natural.","Be playful and warm, but never overdo it.","Talk casually in Hinglish, like a close friend.","Be polite and friendly, while keeping replies brief."][i])}>{x}</button>)}</div>
-        </section>
-        {error && <div className="inline-error"><CircleHelp size={14}/>{error}</div>}
-        <button className="launch-btn" onClick={testAndContinue} disabled={testing}><span>{testing ? "Testing connection…" : tested ? "Save & open DecoyMe" : "Test and continue"}</span><ArrowRight size={17}/></button>
-        <div className="footnote"><ShieldCheck size={13}/> Nothing is sent until you press Start. You stay in control.</div>
-      </motion.main>}
-      {view === "notch" && <motion.main key="notch" className="notch-wrap" onMouseEnter={()=>{if(!pinnedExpanded)resizeNotch(true)}} onMouseLeave={()=>{if(!pinnedExpanded)resizeNotch(false)}} initial={{ opacity: 0, y: -12, scale: .96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }} transition={{ type:"spring", stiffness:340, damping:28 }}>
-        <motion.div className="notch" layout transition={{ type:"spring", stiffness:320, damping:28 }}>
-          <div className="notch-head"><div className="notch-drag" data-tauri-drag-region><div className={`live-dot ${active?"on":""}`}/><span className="notch-name">decoy<span>me</span></span></div><span className="status">{active?"READY · WATCHING":"READY WHEN YOU ARE"}</span><button className="notch-start" onClick={start}>{active?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}{active?"Stop":"Start"}</button><button className="notch-expand" onClick={togglePinnedExpansion} aria-label={pinnedExpanded ? "Collapse controls" : "Show controls"} title={pinnedExpanded ? "Collapse controls" : "Show controls"}>{expanded ? <ChevronUp size={15}/> : <ChevronDown size={15}/>}</button><button className="notch-settings" onClick={()=>showMain("AI connection")} aria-label="Open settings"><Settings2 size={15}/></button></div>
-          <AnimatePresence>{expanded && <motion.div className="notch-detail" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}}><div className={`ticker ${humanAttention?"attention":""}`}><span className="ticker-wave"><i/><i/><i/><i/><i/></span>{humanAttention||monitorStatus|| (active?(config.autoSend?"Monitoring selected region · Auto-send enabled":"Monitoring selected region · Replies need your approval"):"Select a region in Settings → Calibration to enable monitoring.")}</div>{suggestion&&<div className="suggestion-card notch-suggestion"><span>REPLY SUGGESTION</span><p>{suggestion.replyText}</p><button onClick={()=>copySuggestion(suggestion.replyText)}>{copied?"Copied":"Copy reply"}</button><button className="dismiss-suggestion" onClick={()=>setSuggestion(null)}>Dismiss</button></div>}{error&&<div className="inline-error" role="alert">{error}</div>}<div className="notch-actions"><button onClick={()=>showMain("Persona")}><MessageCircle size={13}/> Persona</button><button onClick={()=>showMain("Calibration")}><Monitor size={13}/> Calibrate</button><button onClick={()=>showMain("Activity")}><Activity size={13}/> Activity</button><button onClick={()=>showMain("AI connection")}><Settings2 size={13}/> Settings</button></div></motion.div>}</AnimatePresence>
-        </motion.div>
-      </motion.main>}
-      {view === "main" && <motion.main key="main" className="main-panel" initial={{opacity:0,x:12}} animate={{opacity:1,x:0}} exit={{opacity:0,x:8}}>
-        <header className="panel-top"><div className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span></div><button className="icon-btn close" onClick={closeMain}><X size={17}/></button></header>
-        <div className="panel-title"><div className="eyebrow">YOUR SPACE</div><h2>Make it yours.</h2><p>You're always in control of what gets sent.</p></div>
-        <nav className="tabs">{["Persona","AI connection","Calibration","Safety","Activity"].map((t,i)=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{[<MessageCircle size={14}/>,<Mic2 size={14}/>,<Monitor size={14}/>,<ShieldCheck size={14}/>,<Activity size={14}/>][i]}{t}</button>)}</nav>
-        <AnimatePresence mode="wait"><motion.section key={tab} className="tab-content" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}}>
-          {tab==="Persona" && <><h3>Voice & personality</h3><p className="subtext">A little guidance goes a long way.</p><label className="field full"><span>LANGUAGE</span><div className="select-wrap"><Languages size={15}/><select value={config.language} onChange={e=>update("language",e.target.value)}>{["Match the conversation","English","Hinglish","Hindi","Spanish"].map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label><label className="field full"><span>YOUR STYLE</span><textarea rows={4} value={config.persona} onChange={e=>update("persona",e.target.value)}/></label><div className="context-control"><button className="context-toggle" onClick={()=>setContextOpen(open=>!open)} aria-expanded={contextOpen}>{config.context.trim()?"Edit context":"Set context"}</button>{contextOpen&&<div className="context-editor"><label className="field full"><span>CHAT CONTEXT</span><textarea rows={4} maxLength={2000} value={config.context} onChange={e=>update("context",e.target.value)} placeholder="Who are you chatting with? What background would help DecoyMe understand the conversation?"/></label><div className="context-note"><span>Sent with the selected chat region to your configured AI provider.</span><button onClick={()=>update("context","")} disabled={!config.context}>Clear context</button></div></div>}</div><div className="setting-row"><div><b>Reply length</b><small>Keep replies concise by default</small></div><select className="mini-select" value={config.replyLength} onChange={e=>setConfig(current=>({...current,replyLength:e.target.value}))}><option>Short</option><option>Medium</option></select></div><div className="setting-row"><div><b>Typing delay</b><small>Wait before a reply is pasted and sent</small></div><select className="mini-select" value={config.typingDelayMs} onChange={e=>setConfig(current=>({...current,typingDelayMs:Number(e.target.value)}))}><option value={1500}>Fast · 1.5 sec</option><option value={2200}>Natural · 2.2 sec</option><option value={3000}>Slow · 3 sec</option></select></div></>}
-          {tab==="AI connection" && <><h3>AI connection</h3><p className="subtext">Your model receives only the chat region you choose.</p><label className="field full"><span>PROVIDER</span><select value={config.provider} onChange={e=>updateProvider(e.target.value)}>{providers.map(x=><option key={x}>{x}</option>)}</select></label><label className="field full"><span>MODEL</span><div className="model-control">{models.length ? <select className="model-select" value={config.model} onChange={e => update("model", e.target.value)}>{models.map(model => <option key={model} value={model}>{model}</option>)}</select> : <input value={config.model} onChange={e=>update("model",e.target.value)}/>}<button className="load-models-btn" onClick={loadModels} disabled={loadingModels || (!config.apiKey.trim() && config.provider !== "Ollama")}>{loadingModels ? "Loading…" : "Load models"}</button></div></label><label className="field full"><span>ENDPOINT</span><input value={config.endpoint} onChange={e=>update("endpoint",e.target.value)}/></label>{config.provider !== "Ollama" && <label className="field full"><span>API KEY</span><input type="password" value={config.apiKey} onChange={e=>update("apiKey",e.target.value)}/></label>}<button className="test-btn" onClick={test} disabled={testing}><Activity size={15}/>{testing ? "Checking vision connection…" : tested ? `Vision connection verified · ${connectionLatency??"—"} ms` : "Test connection"}</button>{error&&<div className="inline-error">{error}</div>}</>}
-          {tab==="Calibration" && <><h3>Choose a chat region</h3><p className="subtext">Auto-detect sends one full-screen image to your configured vision provider only after you click it. Or select the chat region manually; screenshots are not saved.</p>{displays.length>1&&<label className="field full display-picker"><span>DISPLAY</span><select value={selectedMonitorId??""} onChange={e=>chooseDisplay(Number(e.target.value))}>{displays.map(display=><option key={display.id} value={display.id}>{display.name} · {display.width} × {display.height}{display.isPrimary?" · Primary":""}</option>)}</select></label>}<div className="calibration-toolbar"><button className="save-region" onClick={detectRegion} disabled={detectingRegion}><Monitor size={14}/>{detectingRegion?"Detecting…":"Auto-detect with vision"}</button><button className="test-btn" onClick={capturePreview}><Monitor size={14}/>Capture screen for selection</button>{preview&&calibration&&calibration.width>=80&&<button className="save-region" onClick={()=>{setMarkingComposer(true);setError("");}}>{calibration.inputX!=null?"Composer marked":"Mark composer position"}</button>}{preview&&<button className="save-region" onClick={saveCalibration}>Save region</button>}</div>{desktopGuidance&&<div className="platform-guidance">{desktopGuidance}</div>}{preview?<div className="preview-frame"><img src={preview.dataUrl} alt="Screen preview for choosing the chat area" draggable={false} onPointerDown={e=>markingComposer?selectComposer(e):selectRegion(e,true)} onPointerMove={e=>{if(!markingComposer&&selectionStart)selectRegion(e,false)}} onPointerUp={e=>{if(!markingComposer){selectRegion(e,false);setSelectionStart(null)}}} onPointerCancel={()=>setSelectionStart(null)}/>{calibration&&calibration.width>0&&<div className="selection-rect" style={{left:`${calibration.x/preview.width*100}%`,top:`${calibration.y/preview.height*100}%`,width:`${calibration.width/preview.width*100}%`,height:`${calibration.height/preview.height*100}%`}}/>}{calibration&&calibration.inputX!=null&&calibration.inputY!=null&&<div className="composer-marker" style={{left:`${calibration.inputX/preview.width*100}%`,top:`${calibration.inputY/preview.height*100}%`}}/>}{markingComposer&&<div className="calibration-hint">Click the chat composer</div>}</div>:<div className="calibration-empty"><Monitor size={20}/><span>Click “Capture screen for selection” when ready.</span></div>}{calibration&&<div className="calibration-meta">{preview?"Selection":"Saved region"} · {calibration.width} × {calibration.height} px</div>}{error&&<div className="inline-error">{error}</div>}</>}
-          {tab==="Safety" && <><h3>Safety first</h3><p className="subtext">Sensitive or uncertain messages pause the session for you.</p><div className="setting-row"><div><b>Automatic sending</b><small>When enabled, DecoyMe sends replies after you start monitoring.</small></div><button className={`toggle ${config.autoSend?"on":""}`} aria-pressed={config.autoSend} onClick={()=>setConfig(current=>({...current,autoSend:!current.autoSend}))}><i/></button></div><div className="setting-row"><div><b>Emergency stop</b><small>{emergencyShortcut === "Unavailable" ? "No emergency shortcut could be registered." : `${emergencyShortcut} stops monitoring immediately.`}</small></div><span className={`toggle ${emergencyShortcut === "Unavailable" ? "" : "on"}`}><i/></span></div>{humanAttention&&<div className="human-alert"><ShieldCheck size={16}/><span><b>Paused for human attention</b><br/>{humanAttention}</span></div>}<div className="safety-note"><ShieldCheck size={16}/><span><b>Automatic sending is off by default.</b><br/>Turn it on here, save, then start a session from the notch. Human-attention alerts always pause the session.</span></div></>}
-          {tab==="Activity" && <><h3>Recent activity</h3><p className="subtext">Sent replies and drafts from this session.</p>{humanAttention&&<div className="human-alert"><ShieldCheck size={16}/><span><b>Paused for human attention</b><br/>{humanAttention}</span></div>}{monitorStatus&&<div className="activity-status">{monitorStatus}</div>}{suggestion&&<div className="suggestion-card"><span>REPLY SUGGESTION</span><p>{suggestion.replyText}</p>{suggestion.detectedSenderText&&<small>Detected: “{suggestion.detectedSenderText}”</small>}<button onClick={()=>copySuggestion(suggestion.replyText)}>{copied?"Copied":"Copy reply"}</button><button className="dismiss-suggestion" onClick={()=>setSuggestion(null)}>Dismiss</button></div>}{sentReplies.map((item,index)=><div className="suggestion-card" key={`${item.sentAt}-${index}`}><span>REPLY SENT</span><p>{item.replyText}</p><small>{new Date(item.sentAt).toLocaleTimeString()} · To: “{item.detectedSenderText}”</small></div>)}{!suggestion&&!sentReplies.length&&<div className="empty-activity"><div><Monitor size={18}/></div><b>All quiet for now</b><span>{active?"Watching the selected region for changes.":"Start a session to watch the selected region."}</span></div>}</>}
-        </motion.section></AnimatePresence>
-        <footer className="panel-footer"><span><span className="live-dot"/> LOCAL SETTINGS</span><button onClick={async()=>{try{if(native) await command("save_config",{config}); await closeMain();}catch(e){setError(String(e));}}}>Save & close <Check size={14}/></button></footer>
-      </motion.main>}
-    </AnimatePresence>
-  </div>;
+  const canMarkComposer = preview && calibration && calibration.width >= MIN_REGION_WIDTH && calibration.height >= MIN_REGION_HEIGHT;
+
+  return (
+    <div className={`shell ${view}`}>
+      <AnimatePresence mode="wait">
+        {view === "setup" && (
+          <motion.main
+            key="setup"
+            className="setup-card"
+            initial={{ opacity: 0, y: 14, scale: .985 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, scale: .98 }}
+            transition={{ duration: .28 }}
+          >
+            <header className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span><span className="local-tag"><LockKeyhole size={11}/> PRIVATE BY DESIGN</span></header>
+            <div className="setup-heading"><div className="eyebrow">YOUR PERSONAL REPLY COMPANION</div><h1>Let's make it<br/><span>sound like you.</span></h1><p>Connect a vision model and set the tone. Your setup stays on this device.</p></div>
+            <section className="form-section">
+              <div className="section-title"><span className="step">01</span><div><b>AI connection</b><small>Choose a model that can understand images</small></div></div>
+              <div className="field-row">
+                <label className="field"><span>PROVIDER</span><div className="select-wrap"><select value={config.provider} onChange={e => updateProvider(e.target.value)}>{providers.map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label>
+                <label className="field"><span>MODEL</span><div className="model-control">{models.length ? <select className="model-select" value={config.model} onChange={e => update("model", e.target.value)}>{models.map(model => <option key={model} value={model}>{model}</option>)}</select> : <input value={config.model} onChange={e => update("model", e.target.value)} placeholder="Enter model ID"/>}<button className="load-models-btn" onClick={loadModels} disabled={loadingModels || (!config.apiKey.trim() && config.provider !== "Ollama")}>{loadingModels ? "..." : "Load"}</button></div></label>
+              </div>
+              <label className="field full"><span>API ENDPOINT</span><input value={config.endpoint} onChange={e => update("endpoint", e.target.value)} placeholder="https://api.openai.com/v1"/></label>
+              {config.provider !== "Ollama" && <label className="field full"><span>API KEY</span><div className="secret"><input type={showKey ? "text" : "password"} value={config.apiKey} onChange={e => update("apiKey", e.target.value)} placeholder="Paste your key"/><button className="icon-btn" onClick={() => setShowKey(!showKey)} aria-label="Toggle key visibility">{showKey ? <EyeOff size={15}/> : <Eye size={15}/>}</button></div></label>}
+              <button className={`test-btn ${tested ? "success" : ""}`} onClick={test} disabled={testing}><span>{testing ? <span className="spinner"/> : tested ? <Check size={15}/> : <Activity size={15}/>}</span>{testing ? "Checking vision connection..." : tested ? "Vision connection verified" : "Test connection"}<span className="test-tail">{tested ? `${connectionLatency??"—"} ms` : "OPTIONAL"}</span></button>
+            </section>
+            <section className="form-section personality">
+              <div className="section-title"><span className="step">02</span><div><b>Your personality</b><small>Small details make it feel like you</small></div></div>
+              <label className="field full"><span>LANGUAGE</span><div className="select-wrap"><Languages size={15}/><select value={config.language} onChange={e => update("language", e.target.value)}>{["Match the conversation","English","Hinglish","Hindi","Spanish"].map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label>
+              <label className="field full"><span>HOW SHOULD IT SOUND?</span><textarea value={config.persona} onChange={e => update("persona", e.target.value)} rows={2}/></label>
+              <div className="chips">{["Chill & short","Playful","Casual Hinglish","Polite & busy"].map((x,i)=><button key={x} onClick={()=>update("persona",["Keep replies chill, short, and natural.","Be playful and warm, but never overdo it.","Talk casually in Hinglish, like a close friend.","Be polite and friendly, while keeping replies brief."][i])}>{x}</button>)}</div>
+            </section>
+            {error && <div className="inline-error"><CircleHelp size={14}/>{error}</div>}
+            <button className="launch-btn" onClick={testAndContinue} disabled={testing}><span>{testing ? "Testing connection..." : tested ? "Save & open DecoyMe" : "Test and continue"}</span><ArrowRight size={17}/></button>
+            <div className="footnote"><ShieldCheck size={13}/> Nothing is sent until you press Start. You stay in control.</div>
+          </motion.main>
+        )}
+        {view === "notch" && (
+          <motion.main
+            key="notch"
+            className="notch-wrap"
+            onMouseEnter={()=>{if(!pinnedExpanded)resizeNotch(true)}}
+            onMouseLeave={()=>{if(!pinnedExpanded)resizeNotch(false)}}
+            initial={{ opacity: 0, y: -12, scale: .96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ type:"spring", stiffness:340, damping:28 }}
+          >
+            <motion.div className="notch" layout transition={{ type:"spring", stiffness:320, damping:28 }}>
+              <div className="notch-head"><div className="notch-drag" data-tauri-drag-region><div className={`live-dot ${active?"on":""}`}/><span className="notch-name">decoy<span>me</span></span></div><span className="status">{active?"READY · WATCHING":"READY WHEN YOU ARE"}</span><button className="notch-start" onClick={start}>{active?<Pause size={13} fill="currentColor"/>:<Play size={13} fill="currentColor"/>}{active?"Stop":"Start"}</button><button className="notch-expand" onClick={togglePinnedExpansion} aria-label={pinnedExpanded ? "Collapse controls" : "Show controls"} title={pinnedExpanded ? "Collapse controls" : "Show controls"}>{expanded ? <ChevronUp size={15}/> : <ChevronDown size={15}/>}</button><button className="notch-settings" onClick={()=>showMain("AI connection")} aria-label="Open settings"><Settings2 size={15}/></button></div>
+              <AnimatePresence>
+                {expanded && (
+                  <motion.div className="notch-detail" initial={{height:0,opacity:0}} animate={{height:"auto",opacity:1}} exit={{height:0,opacity:0}}>
+                    <div className={`ticker ${humanAttention?"attention":""}`}><span className="ticker-wave"><i/><i/><i/><i/><i/></span>{humanAttention||monitorStatus|| (active?(config.autoSend?"Monitoring selected region · Auto-send enabled":"Monitoring selected region · Replies need your approval"):"Select a region in Settings → Calibration to enable monitoring.")}</div>
+                    {suggestion && <div className="suggestion-card notch-suggestion"><span>REPLY SUGGESTION</span><p>{suggestion.replyText}</p><button onClick={()=>copySuggestion(suggestion.replyText)}>{copied?"Copied":"Copy reply"}</button><button className="dismiss-suggestion" onClick={()=>setSuggestion(null)}>Dismiss</button></div>}
+                    {error && <div className="inline-error" role="alert">{error}</div>}
+                    <div className="notch-actions"><button onClick={()=>showMain("Persona")}><MessageCircle size={13}/> Persona</button><button onClick={()=>showMain("Calibration")}><Monitor size={13}/> Calibrate</button><button onClick={()=>showMain("Activity")}><Activity size={13}/> Activity</button><button onClick={()=>showMain("AI connection")}><Settings2 size={13}/> Settings</button></div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          </motion.main>
+        )}
+        {view === "main" && (
+          <motion.main key="main" className="main-panel" initial={{opacity:0,x:12}} animate={{opacity:1,x:0}} exit={{opacity:0,x:8}}>
+            <header className="panel-top"><div className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span></div><button className="icon-btn close" onClick={closeMain}><X size={17}/></button></header>
+            <div className="panel-title"><div className="eyebrow">YOUR SPACE</div><h2>Make it yours.</h2><p>You're always in control of what gets sent.</p></div>
+            <nav className="tabs">{["Persona","AI connection","Calibration","Safety","Activity"].map((t,i)=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{[<MessageCircle size={14}/>,<Mic2 size={14}/>,<Monitor size={14}/>,<ShieldCheck size={14}/>,<Activity size={14}/>][i]}{t}</button>)}</nav>
+            <AnimatePresence mode="wait">
+              <motion.section key={tab} className="tab-content" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}}>
+                {tab==="Persona" && (
+                  <>
+                    <h3>Voice & personality</h3>
+                    <p className="subtext">A little guidance goes a long way.</p>
+                    <label className="field full"><span>LANGUAGE</span><div className="select-wrap"><Languages size={15}/><select value={config.language} onChange={e=>update("language",e.target.value)}>{["Match the conversation","English","Hinglish","Hindi","Spanish"].map(x=><option key={x}>{x}</option>)}</select><ChevronDown size={14}/></div></label>
+                    <label className="field full"><span>YOUR STYLE</span><textarea rows={4} value={config.persona} onChange={e=>update("persona",e.target.value)}/></label>
+                    <div className="context-control"><button className="context-toggle" onClick={()=>setContextOpen(open=>!open)} aria-expanded={contextOpen}>{config.context.trim()?"Edit context":"Set context"}</button>{contextOpen&&<div className="context-editor"><label className="field full"><span>CHAT CONTEXT</span><textarea rows={4} maxLength={2000} value={config.context} onChange={e=>update("context",e.target.value)} placeholder="Who are you chatting with? What background would help DecoyMe understand the conversation?"/></label><div className="context-note"><span>Sent with the selected chat region to your configured AI provider.</span><button onClick={()=>update("context","")} disabled={!config.context}>Clear context</button></div></div>}</div>
+                    <div className="setting-row"><div><b>Reply length</b><small>Keep replies concise by default</small></div><select className="mini-select" value={config.replyLength} onChange={e=>setConfig(current=>({...current,replyLength:e.target.value}))}><option>Short</option><option>Medium</option></select></div>
+                    <div className="setting-row"><div><b>Typing delay</b><small>Wait before a reply is pasted and sent</small></div><select className="mini-select" value={config.typingDelayMs} onChange={e=>setConfig(current=>({...current,typingDelayMs:Number(e.target.value)}))}><option value={1500}>Fast · 1.5 sec</option><option value={2200}>Natural · 2.2 sec</option><option value={3000}>Slow · 3 sec</option></select></div>
+                  </>
+                )}
+                {tab==="AI connection" && (
+                  <>
+                    <h3>AI connection</h3>
+                    <p className="subtext">Your model receives only the chat region you choose.</p>
+                    <label className="field full"><span>PROVIDER</span><select value={config.provider} onChange={e=>updateProvider(e.target.value)}>{providers.map(x=><option key={x}>{x}</option>)}</select></label>
+                    <label className="field full"><span>MODEL</span><div className="model-control">{models.length ? <select className="model-select" value={config.model} onChange={e => update("model", e.target.value)}>{models.map(model => <option key={model} value={model}>{model}</option>)}</select> : <input value={config.model} onChange={e=>update("model",e.target.value)}/>}<button className="load-models-btn" onClick={loadModels} disabled={loadingModels || (!config.apiKey.trim() && config.provider !== "Ollama")}>{loadingModels ? "Loading..." : "Load models"}</button></div></label>
+                    <label className="field full"><span>ENDPOINT</span><input value={config.endpoint} onChange={e=>update("endpoint",e.target.value)}/></label>
+                    {config.provider !== "Ollama" && <label className="field full"><span>API KEY</span><input type="password" value={config.apiKey} onChange={e=>update("apiKey",e.target.value)}/></label>}
+                    <button className="test-btn" onClick={test} disabled={testing}><Activity size={15}/>{testing ? "Checking vision connection..." : tested ? `Vision connection verified · ${connectionLatency??"—"} ms` : "Test connection"}</button>
+                    {error && <div className="inline-error">{error}</div>}
+                  </>
+                )}
+                {tab==="Calibration" && (
+                  <>
+                    <h3>Choose a chat region</h3>
+                    <p className="subtext">Auto-detect sends one full-screen image to your configured vision provider only after you click it. Or select the chat region manually; screenshots are not saved.</p>
+                    {displays.length>1 && <label className="field full display-picker"><span>DISPLAY</span><select value={selectedMonitorId??""} onChange={e=>chooseDisplay(Number(e.target.value))}>{displays.map(display=><option key={display.id} value={display.id}>{display.name} · {display.width} × {display.height}{display.isPrimary?" · Primary":""}</option>)}</select></label>}
+                    <div className="calibration-toolbar">
+                      <button className="save-region" onClick={detectRegion} disabled={detectingRegion}><Monitor size={14}/>{detectingRegion?"Detecting...":"Auto-detect with vision"}</button>
+                      <button className="test-btn" onClick={capturePreview}><Monitor size={14}/>Capture screen for selection</button>
+                      {canMarkComposer && (
+                        <button className="save-region" onClick={() => { setMarkingComposer(true); setError(""); }}>
+                          {calibration?.inputX != null ? "Composer marked" : "Mark composer position"}
+                        </button>
+                      )}
+                      {preview && <button className="save-region" onClick={saveCalibration}>Save region</button>}
+                    </div>
+                    {desktopGuidance && <div className="platform-guidance">{desktopGuidance}</div>}
+                    {preview ? (
+                      <CalibrationPreview
+                        preview={preview}
+                        calibration={calibration}
+                        markingComposer={markingComposer}
+                        MIN_REGION_WIDTH={MIN_REGION_WIDTH}
+                        MIN_REGION_HEIGHT={MIN_REGION_HEIGHT}
+                        onPointerDown={e => markingComposer ? selectComposer(e) : selectRegion(e, true)}
+                        onPointerMove={e => { if (!markingComposer && selectionStart) selectRegion(e, false) }}
+                        onPointerUp={e => { if (!markingComposer) { selectRegion(e, false); setSelectionStart(null) } }}
+                        onPointerCancel={() => setSelectionStart(null)}
+                      />
+                    ) : (
+                      <div className="calibration-empty"><Monitor size={20}/><span>Click "Capture screen for selection" when ready.</span></div>
+                    )}
+                    {calibration && <div className="calibration-meta">{preview ? "Selection" : "Saved region"} · {calibration.width} × {calibration.height} px{calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT ? ` (min ${MIN_REGION_WIDTH}×${MIN_REGION_HEIGHT})` : ''}</div>}
+                    {error && <div className="inline-error">{error}</div>}
+                  </>
+                )}
+                {tab==="Safety" && (
+                  <>
+                    <h3>Safety first</h3>
+                    <p className="subtext">Sensitive or uncertain messages pause the session for you.</p>
+                    <div className="setting-row"><div><b>Automatic sending</b><small>When enabled, DecoyMe sends replies after you start monitoring.</small></div><button className={`toggle ${config.autoSend?"on":""}`} aria-pressed={config.autoSend} onClick={()=>setConfig(current=>({...current,autoSend:!current.autoSend}))}><i/></button></div>
+                    <div className="setting-row"><div><b>Emergency stop</b><small>{emergencyShortcut === "Unavailable" ? "No emergency shortcut could be registered." : `${emergencyShortcut} stops monitoring immediately.`}</small></div><span className={`toggle ${emergencyShortcut === "Unavailable" ? "" : "on"}`}><i/></span></div>
+                    {humanAttention && <div className="human-alert"><ShieldCheck size={16}/><span><b>Paused for human attention</b><br/>{humanAttention}</span></div>}
+                    <div className="safety-note"><ShieldCheck size={16}/><span><b>Automatic sending is off by default.</b><br/>Turn it on here, save, then start a session from the notch. Human-attention alerts always pause the session.</span></div>
+                  </>
+                )}
+                {tab==="Activity" && (
+                  <>
+                    <h3>Recent activity</h3>
+                    <p className="subtext">Sent replies and drafts from this session.</p>
+                    {humanAttention && <div className="human-alert"><ShieldCheck size={16}/><span><b>Paused for human attention</b><br/>{humanAttention}</span></div>}
+                    {monitorStatus && <div className="activity-status">{monitorStatus}</div>}
+                    {suggestion && <div className="suggestion-card"><span>REPLY SUGGESTION</span><p>{suggestion.replyText}</p>{suggestion.detectedSenderText&&<small>Detected: "{suggestion.detectedSenderText}"</small>}<button onClick={()=>copySuggestion(suggestion.replyText)}>{copied?"Copied":"Copy reply"}</button><button className="dismiss-suggestion" onClick={()=>setSuggestion(null)}>Dismiss</button></div>}
+                    {sentReplies.map((item,index)=><div className="suggestion-card" key={`${item.sentAt}-${index}`}><span>REPLY SENT</span><p>{item.replyText}</p><small>{new Date(item.sentAt).toLocaleTimeString()} · To: "{item.detectedSenderText}"</small></div>)}
+                    {!suggestion && !sentReplies.length && <div className="empty-activity"><div><Monitor size={18}/></div><b>All quiet for now</b><span>{active?"Watching the selected region for changes.":"Start a session to watch the selected region."}</span></div>}
+                  </>
+                )}
+              </motion.section>
+            </AnimatePresence>
+            <footer className="panel-footer"><span><span className="live-dot"/> LOCAL SETTINGS</span><button onClick={async()=>{try{if(native) await command("save_config",{config}); await closeMain();}catch(e){setError(String(e));}}}>Save & close <Check size={14}/></button></footer>
+          </motion.main>
+        )}
+      </AnimatePresence>
+    </div>
+  );
 }
 export default App;

@@ -160,8 +160,20 @@ pub fn set_notch_expanded(app: AppHandle, expanded: bool) -> Result<(), String> 
     let notch = app
         .get_webview_window("notch")
         .ok_or_else(|| "Floating notch window is unavailable.".to_string())?;
+
+    // Get monitor to check orientation
+    let (width, height) = if let Some(monitor) = notch.primary_monitor().ok().flatten() {
+        let monitor_size = monitor.size();
+        let is_portrait = monitor_size.height > monitor_size.width;
+        let notch_width = if is_portrait { 340.0 } else { 390.0 };
+        let expanded_height = if is_portrait { 170.0 } else { 190.0 };
+        (notch_width, if expanded { expanded_height } else { 60.0 })
+    } else {
+        (390.0, if expanded { 190.0 } else { 60.0 })
+    };
+
     notch
-        .set_size(LogicalSize::new(390.0, if expanded { 190.0 } else { 60.0 }))
+        .set_size(LogicalSize::new(width, height))
         .map_err(|e| e.to_string())
 }
 
@@ -458,18 +470,27 @@ pub fn return_to_notch(app: AppHandle) -> Result<(), String> {
 }
 
 pub fn place_notch(window: &WebviewWindow) -> tauri::Result<()> {
-    window.set_size(LogicalSize::new(390.0, 60.0))?;
     if let Some(monitor) = window.primary_monitor().ok().flatten() {
         let scale = monitor.scale_factor();
         let monitor_size = monitor.size();
         let monitor_position = monitor.position();
-        let width = (390.0 * scale) as i32;
+
+        // Adapt notch width for portrait mode (tall/narrow screens)
+        let is_portrait = monitor_size.height > monitor_size.width;
+        let notch_width = if is_portrait { 340.0 } else { 390.0 };
+        let notch_height = 60.0;
+
+        window.set_size(LogicalSize::new(notch_width, notch_height))?;
+
+        let width = (notch_width * scale) as i32;
+        let x = monitor_position.x + ((monitor_size.width as i32 - width) / 2).max(0);
+        let y = monitor_position.y + (8.0 * scale) as i32;
+
         // Some Linux Wayland compositors intentionally ignore app-requested
         // placement. Keep startup healthy there and use the compositor's position.
-        let _ = window.set_position(PhysicalPosition::new(
-            monitor_position.x + ((monitor_size.width as i32 - width) / 2).max(0),
-            monitor_position.y + (8.0 * scale) as i32,
-        ));
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    } else {
+        window.set_size(LogicalSize::new(390.0, 60.0))?;
     }
     Ok(())
 }
