@@ -54,9 +54,21 @@
     "targets": ["appimage", "deb", "msi", "nsis"],
     "category": "Utility",
     "shortDescription": "A local-first personal reply companion",
+    "icon": [
+      "icons/icon-32x32.png",
+      "icons/icon-128x128.png",
+      "icons/icon-128x128@2x.png",
+      "icons/icon-256x256.png",
+      "icons/icon-256x256@2x.png",
+      "icons/icon-512x512.png",
+      "icons/icon.ico"
+    ],
     "linux": {
       "deb": { "desktopTemplate": "templates/decoyme.desktop" },
       "rpm": { "desktopTemplate": "templates/decoyme.desktop" }
+    },
+    "windows": {
+      "icon": "icons/icon.ico"
     }
   }
 }
