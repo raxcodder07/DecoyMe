@@ -116,7 +116,6 @@ jobs:
 
             **Privacy & Safety:** DecoyMe only monitors after you start it. Settings stay on your device; message analysis goes to your configured AI provider. Auto-send is off by default. Emergency stop: `Ctrl+Shift+X`.
           args: --target ${{ matrix.target }}
-          bundleTargets: appimage,deb,msi,nsis
 
       - name: Upload Linux artifacts
         if: runner.os == 'Linux'
