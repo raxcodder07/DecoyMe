@@ -314,11 +314,21 @@ function App() {
     const img = event.currentTarget;
     const bounds = img.getBoundingClientRect();
     // Use naturalWidth/naturalHeight (intrinsic image dimensions) for DPI-correct mapping
-    // preview.width/height from Rust are physical pixels; naturalWidth/Height are what browser renders
+    // preview.width/height from Rust are physical pixels from xcap capture
     const naturalWidth = img.naturalWidth ?? preview.width;
     const naturalHeight = img.naturalHeight ?? preview.height;
-    const x = Math.max(0, Math.min(naturalWidth, Math.round((event.clientX - bounds.left) * naturalWidth / bounds.width)));
-    const y = Math.max(0, Math.min(naturalHeight, Math.round((event.clientY - bounds.top) * naturalHeight / bounds.height)));
+    // Guard against zero/invalid bounds (image not rendered yet)
+    if (bounds.width <= 0 || bounds.height <= 0 || naturalWidth <= 0 || naturalHeight <= 0) {
+      return null;
+    }
+    // Scale factor from CSS pixels (bounds) to image pixels (natural)
+    const scaleX = naturalWidth / bounds.width;
+    const scaleY = naturalHeight / bounds.height;
+    // Clamp scale to reasonable range (0.1x to 10x) to catch anomalies
+    const safeScaleX = Math.max(0.1, Math.min(10, scaleX));
+    const safeScaleY = Math.max(0.1, Math.min(10, scaleY));
+    const x = Math.max(0, Math.min(naturalWidth, Math.round((event.clientX - bounds.left) * safeScaleX)));
+    const y = Math.max(0, Math.min(naturalHeight, Math.round((event.clientY - bounds.top) * safeScaleY)));
     return { x, y };
   };
 
