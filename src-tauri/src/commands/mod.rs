@@ -53,7 +53,7 @@ pub fn list_displays() -> Result<Vec<crate::monitor::DisplayInfo>, String> {
 
 #[tauri::command]
 pub fn select_monitor(app: AppHandle, monitor_id: u32) -> Result<(), String> {
-    let available = xcap::Monitor::all().map_err(|e| format!("Could not list displays: {e}"))?;
+    let available = xcap::Monitor::all();
     if !available.iter().any(|monitor| monitor.id() == monitor_id) {
         return Err("The selected display is no longer connected.".into());
     }
