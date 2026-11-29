@@ -309,24 +309,37 @@ function App() {
     try { await command("select_monitor",{monitorId}); setCalibration(await command<Calibration|null>("load_screen_calibration",{monitorId})); }
     catch(e) { setError(String(e)); }
   };
+  const mapPointerToImage = (event: PointerEvent<HTMLImageElement>) => {
+    if (!preview) return null;
+    const img = event.currentTarget;
+    const bounds = img.getBoundingClientRect();
+    // Account for scroll position in the preview frame
+    const scrollLeft = img.parentElement?.scrollLeft ?? 0;
+    const scrollTop = img.parentElement?.scrollTop ?? 0;
+    const scaleX = preview.width / bounds.width;
+    const scaleY = preview.height / bounds.height;
+    const x = Math.max(0, Math.min(preview.width, Math.round((event.clientX - bounds.left + scrollLeft) * scaleX)));
+    const y = Math.max(0, Math.min(preview.height, Math.round((event.clientY - bounds.top + scrollTop) * scaleY)));
+    return { x, y };
+  };
+
   const selectRegion = (event: PointerEvent<HTMLImageElement>, isStart: boolean) => {
-    if (!preview) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const x = Math.max(0, Math.min(preview.width, Math.round((event.clientX - bounds.left) * preview.width / bounds.width)));
-    const y = Math.max(0, Math.min(preview.height, Math.round((event.clientY - bounds.top) * preview.height / bounds.height)));
+    const mapped = mapPointerToImage(event);
+    if (!mapped) return;
+    const { x, y } = mapped;
     if (isStart) {
       setSelectionStart({x, y});
-      setCalibration({monitorId: preview.monitorId, x, y, width: 0, height: 0, screenWidth: preview.width, screenHeight: preview.height, inputX: null, inputY: null});
+      setCalibration({monitorId: preview!.monitorId, x, y, width: 0, height: 0, screenWidth: preview!.width, screenHeight: preview!.height, inputX: null, inputY: null});
       event.currentTarget.setPointerCapture(event.pointerId);
     } else if (selectionStart) {
-      setCalibration({monitorId: preview.monitorId, x: Math.min(selectionStart.x,x), y: Math.min(selectionStart.y,y), width: Math.abs(x-selectionStart.x), height: Math.abs(y-selectionStart.y), screenWidth: preview.width, screenHeight: preview.height, inputX: null, inputY: null});
+      setCalibration({monitorId: preview!.monitorId, x: Math.min(selectionStart.x,x), y: Math.min(selectionStart.y,y), width: Math.abs(x-selectionStart.x), height: Math.abs(y-selectionStart.y), screenWidth: preview!.width, screenHeight: preview!.height, inputX: null, inputY: null});
     }
   };
   const selectComposer = (event: PointerEvent<HTMLImageElement>) => {
     if (!preview || !calibration || calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const inputX = Math.max(0, Math.min(preview.width, Math.round((event.clientX - bounds.left) * preview.width / bounds.width)));
-    const inputY = Math.max(0, Math.min(preview.height, Math.round((event.clientY - bounds.top) * preview.height / bounds.height)));
+    const mapped = mapPointerToImage(event);
+    if (!mapped) return;
+    const { x: inputX, y: inputY } = mapped;
     setCalibration(current => current ? {...current, inputX, inputY} : current);
     setMarkingComposer(false);
     setError("");
