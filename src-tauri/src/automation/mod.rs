@@ -24,7 +24,6 @@ pub fn send_reply(
         .input_y
         .ok_or_else(|| "Mark the chat composer position in Settings → Calibration.".to_string())?;
     let monitor = xcap::Monitor::all()
-        .map_err(|e| format!("Could not locate the calibrated display: {e}"))?
         .into_iter()
         .find(|m| m.id().unwrap_or(0) == calibration.monitor_id)
         .ok_or_else(|| "The calibrated display is no longer connected.".to_string())?;

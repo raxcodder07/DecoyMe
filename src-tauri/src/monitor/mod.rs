@@ -43,32 +43,34 @@ pub struct DisplayInfo {
 }
 
 pub fn displays() -> Result<Vec<DisplayInfo>, String> {
-    Monitor::all()
-        .map_err(|e| format!("Could not list displays: {e}"))?
+    let monitors = Monitor::all();
+    monitors
         .into_iter()
         .filter_map(|monitor| {
             Some(DisplayInfo {
-                id: monitor.id().ok()?,
-                name: monitor.name().ok()?,
-                width: monitor.width().ok()?,
-                height: monitor.height().ok()?,
-                is_primary: monitor.is_primary().ok()?,
+                id: monitor.id().unwrap_or(0),
+                name: monitor.name().unwrap_or_default(),
+                width: monitor.width().unwrap_or(0),
+                height: monitor.height().unwrap_or(0),
+                is_primary: monitor.is_primary().unwrap_or(false),
             })
         })
+        .collect::<Vec<_>>()
+        .into_iter()
         .collect()
 }
 
 pub fn primary_monitor() -> Result<Monitor, String> {
-    Monitor::all()
-        .map_err(|e| format!("Could not list displays: {e}"))?
+    let monitors = Monitor::all();
+    monitors
         .into_iter()
         .find(|m| m.is_primary().unwrap_or(false))
-        .or_else(|| Monitor::all().ok()?.into_iter().next())
+        .or_else(|| Monitor::all().into_iter().next())
         .ok_or_else(|| "No display is available for screen capture.".to_string())
 }
 
 pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
-    let monitors = Monitor::all().map_err(|e| format!("Could not list displays: {e}"))?;
+    let monitors = Monitor::all();
     let monitor = match monitor_id {
         Some(id) => monitors
             .into_iter()
@@ -79,7 +81,7 @@ pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
         None => monitors
             .into_iter()
             .find(|m| m.is_primary().unwrap_or(false))
-            .or_else(|| Monitor::all().ok()?.into_iter().next())
+            .or_else(|| Monitor::all().into_iter().next())
             .ok_or_else(|| "No display is available for screen capture.".to_string())?,
     };
     let image = monitor
@@ -95,7 +97,6 @@ pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
 
 pub fn capture_region(calibration: &Calibration) -> Result<DynamicImage, String> {
     let monitor = Monitor::all()
-        .map_err(|e| format!("Could not list displays: {e}"))?
         .into_iter()
         .find(|m| m.id().unwrap_or(0) == calibration.monitor_id)
         .ok_or_else(|| {
