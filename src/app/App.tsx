@@ -313,28 +313,52 @@ function App() {
     if (!preview) return null;
     const img = event.currentTarget;
     const bounds = img.getBoundingClientRect();
-    // Use naturalWidth/naturalHeight (intrinsic image dimensions) for DPI-correct mapping
-    // preview.width/height from Rust are physical pixels from xcap capture
-    const naturalWidth = img.naturalWidth ?? preview.width;
-    const naturalHeight = img.naturalHeight ?? preview.height;
+    // preview.width/height from Rust are the ACTUAL captured image dimensions (physical pixels from xcap)
+    // These are the source of truth for coordinate mapping
+    const imageWidth = preview.width;
+    const imageHeight = preview.height;
+    // naturalWidth/naturalHeight are browser's intrinsic dimensions of the rendered image
+    // For data URLs, these should match imageWidth/imageHeight
+    const naturalWidth = img.naturalWidth;
+    const naturalHeight = img.naturalHeight;
+    // Debug: check if natural dimensions match expected
+    if (naturalWidth && naturalHeight) {
+      console.log('[DEBUG] Image dimensions check', {
+        preview: { width: preview.width, height: preview.height },
+        natural: { width: naturalWidth, height: naturalHeight },
+        match: naturalWidth === preview.width && naturalHeight === preview.height
+      });
+    }
+    // Use preview dimensions as source of truth (actual capture size)
+    // Fall back to natural if preview not available
+    const effectiveWidth = imageWidth || naturalWidth || 0;
+    const effectiveHeight = imageHeight || naturalHeight || 0;
     // Guard against zero/invalid bounds (image not rendered yet)
-    if (bounds.width <= 0 || bounds.height <= 0 || naturalWidth <= 0 || naturalHeight <= 0) {
-      console.warn('[DEBUG] mapPointerToImage: invalid bounds or natural dimensions', { bounds, naturalWidth, naturalHeight, preview });
+    if (bounds.width <= 0 || bounds.height <= 0 || effectiveWidth <= 0 || effectiveHeight <= 0) {
+      console.warn('[DEBUG] mapPointerToImage: invalid bounds or dimensions', {
+        bounds,
+        naturalWidth,
+        naturalHeight,
+        previewWidth: preview.width,
+        previewHeight: preview.height,
+        effectiveWidth,
+        effectiveHeight
+      });
       return null;
     }
-    // Scale factor from CSS pixels (bounds) to image pixels (natural)
-    const scaleX = naturalWidth / bounds.width;
-    const scaleY = naturalHeight / bounds.height;
+    // Scale factor from CSS pixels (bounds) to image pixels (effective)
+    const scaleX = effectiveWidth / bounds.width;
+    const scaleY = effectiveHeight / bounds.height;
     // Clamp scale to reasonable range (0.1x to 10x) to catch anomalies
     const safeScaleX = Math.max(0.1, Math.min(10, scaleX));
     const safeScaleY = Math.max(0.1, Math.min(10, scaleY));
-    const x = Math.max(0, Math.min(naturalWidth, Math.round((event.clientX - bounds.left) * safeScaleX)));
-    const y = Math.max(0, Math.min(naturalHeight, Math.round((event.clientY - bounds.top) * safeScaleY)));
+    const x = Math.max(0, Math.min(effectiveWidth, Math.round((event.clientX - bounds.left) * safeScaleX)));
+    const y = Math.max(0, Math.min(effectiveHeight, Math.round((event.clientY - bounds.top) * safeScaleY)));
     // DEBUG: Log coordinate mapping
     console.log('[DEBUG] mapPointerToImage', {
       client: { x: event.clientX, y: event.clientY },
       bounds: { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
-      natural: { width: naturalWidth, height: naturalHeight },
+      effective: { width: effectiveWidth, height: effectiveHeight },
       scale: { x: scaleX, y: scaleY },
       safeScale: { x: safeScaleX, y: safeScaleY },
       result: { x, y },

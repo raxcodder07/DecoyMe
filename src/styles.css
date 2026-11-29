@@ -5,7 +5,7 @@
 .calibration-toolbar .test-btn{margin:0;flex:1}
 .save-region,.suggestion-card button{padding:8px 10px;border-radius:8px;background:#a3e4b7;color:#132017;font-size:9px;font-weight:700}
 .preview-frame{position:relative;margin-top:10px;max-height:260px;overflow:auto;border:1px solid #ffffff18;border-radius:10px;background:#050606;touch-action:none}
-.preview-frame img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;cursor:crosshair;user-select:none}
+.preview-frame img{display:block;width:100%;height:auto;cursor:crosshair;user-select:none}
 @media (max-width: 600px) and (min-height: 800px) {
   .preview-frame{max-height:70vh}
 }
