@@ -319,6 +319,7 @@ function App() {
     const naturalHeight = img.naturalHeight ?? preview.height;
     // Guard against zero/invalid bounds (image not rendered yet)
     if (bounds.width <= 0 || bounds.height <= 0 || naturalWidth <= 0 || naturalHeight <= 0) {
+      console.warn('[DEBUG] mapPointerToImage: invalid bounds or natural dimensions', { bounds, naturalWidth, naturalHeight, preview });
       return null;
     }
     // Scale factor from CSS pixels (bounds) to image pixels (natural)
@@ -329,6 +330,16 @@ function App() {
     const safeScaleY = Math.max(0.1, Math.min(10, scaleY));
     const x = Math.max(0, Math.min(naturalWidth, Math.round((event.clientX - bounds.left) * safeScaleX)));
     const y = Math.max(0, Math.min(naturalHeight, Math.round((event.clientY - bounds.top) * safeScaleY)));
+    // DEBUG: Log coordinate mapping
+    console.log('[DEBUG] mapPointerToImage', {
+      client: { x: event.clientX, y: event.clientY },
+      bounds: { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+      natural: { width: naturalWidth, height: naturalHeight },
+      scale: { x: scaleX, y: scaleY },
+      safeScale: { x: safeScaleX, y: safeScaleY },
+      result: { x, y },
+      preview: { width: preview.width, height: preview.height }
+    });
     return { x, y };
   };
 
