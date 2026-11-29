@@ -24,7 +24,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 keyring = { version = "3", features = ["linux-native", "windows-native"] }
 image = "0.25"
 url = "2"
-xcap = "0.9"
+xcap = "0.8"
 base64 = "0.13"
 arboard = { version = "3.7", default-features = false }
 enigo = { version = "0.2.1", default-features = false, features = ["wayland", "x11rb"] }
