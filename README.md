@@ -70,10 +70,11 @@ To preview only the web interface, run `npm run dev`. Screen capture and desktop
 ## Set up your first chat
 
 1. Choose a provider, model, and API key. Test the connection before continuing.
-2. Open **Settings → Persona** to adjust your style and add personal chat context.
-3. Open **Settings → Calibration** and select the chat area. Mark the composer location precisely, then save.
-4. Start DecoyMe. Check the first suggestions and tune your persona or context as needed.
-5. If you want unattended sending, enable **Auto-send** in Safety settings. It is off by default.
+2. Open **Settings → Permissions** to grant screen capture and input automation access. On Linux Wayland, this opens GNOME Settings → Privacy → Screen Recording.
+3. Open **Settings → Persona** to adjust your style and add personal chat context.
+4. Open **Settings → Calibration** and select the chat area. Mark the composer location precisely, then save.
+5. Start DecoyMe. Check the first suggestions and tune your persona or context as needed.
+6. If you want unattended sending, enable **Auto-send** in Safety settings. It is off by default.
 
 ## Privacy and safety
 
