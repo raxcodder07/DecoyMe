@@ -46,12 +46,19 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
     let monitors = Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
     Ok(monitors
         .into_iter()
-        .map(|monitor| DisplayInfo {
-            id: monitor.id(),
-            name: monitor.name().to_string(),
-            width: monitor.width(),
-            height: monitor.height(),
-            is_primary: monitor.is_primary(),
+        .filter_map(|monitor| {
+            let id = monitor.id().ok()?;
+            let name = monitor.name().ok()?;
+            let width = monitor.width().ok()?;
+            let height = monitor.height().ok()?;
+            let is_primary = monitor.is_primary().ok()?;
+            Some(DisplayInfo {
+                id,
+                name,
+                width,
+                height,
+                is_primary,
+            })
         })
         .collect())
 }
@@ -60,7 +67,7 @@ pub fn primary_monitor() -> Result<Monitor, String> {
     let monitors = Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
     monitors
         .into_iter()
-        .find(|m| m.is_primary())
+        .find(|m| m.is_primary().unwrap_or(false))
         .or_else(|| Monitor::all().ok().and_then(|m| m.into_iter().next()))
         .ok_or_else(|| "No display is available for screen capture.".to_string())
 }
@@ -70,13 +77,13 @@ pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
     let monitor = match monitor_id {
         Some(id) => monitors
             .into_iter()
-            .find(|monitor| monitor.id() == id)
+            .find(|monitor| monitor.id().ok() == Some(id))
             .ok_or_else(|| {
                 "The selected display is no longer connected. Choose another display.".to_string()
             })?,
         None => monitors
             .into_iter()
-            .find(|m| m.is_primary())
+            .find(|m| m.is_primary().unwrap_or(false))
             .or_else(|| Monitor::all().ok().and_then(|m| m.into_iter().next()))
             .ok_or_else(|| "No display is available for screen capture.".to_string())?,
     };
@@ -87,7 +94,7 @@ pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
         data_url: png_data_url(&image)?,
         width: image.width(),
         height: image.height(),
-        monitor_id: monitor.id(),
+        monitor_id: monitor.id().ok().unwrap_or(0),
     })
 }
 
@@ -95,7 +102,7 @@ pub fn capture_region(calibration: &Calibration) -> Result<DynamicImage, String>
     let monitors = Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
     let monitor = monitors
         .into_iter()
-        .find(|m| m.id() == calibration.monitor_id)
+        .find(|m| m.id().ok() == Some(calibration.monitor_id))
         .ok_or_else(|| {
             "The calibrated display is no longer connected. Calibrate again.".to_string()
         })?;

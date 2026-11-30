@@ -26,11 +26,13 @@ pub fn send_reply(
     let monitors = xcap::Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
     let monitor = monitors
         .into_iter()
-        .find(|m| m.id() == calibration.monitor_id)
+        .find(|m| m.id().ok() == Some(calibration.monitor_id))
         .ok_or_else(|| "The calibrated display is no longer connected.".to_string())?;
-    let scale = monitor.scale_factor();
-    let x = ((monitor.x() as f32 * scale) as i32) + input_x as i32;
-    let y = ((monitor.y() as f32 * scale) as i32) + input_y as i32;
+    let scale = monitor.scale_factor().ok().unwrap_or(1.0);
+    let monitor_x = monitor.x().ok().unwrap_or(0);
+    let monitor_y = monitor.y().ok().unwrap_or(0);
+    let x = ((monitor_x as f32 * scale) as i32) + input_x as i32;
+    let y = ((monitor_y as f32 * scale) as i32) + input_y as i32;
 
     let mut clipboard =
         arboard::Clipboard::new().map_err(|e| format!("Could not access the clipboard: {e}"))?;

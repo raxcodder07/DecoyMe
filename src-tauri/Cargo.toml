@@ -1,6 +1,6 @@
 [package]
 name = "decoyme"
-version = "0.1.17"
+version = "0.1.18"
 description = "Local-first desktop reply companion"
 authors = ["DecoyMe"]
 edition = "2021"
@@ -24,9 +24,16 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 keyring = { version = "3", features = ["linux-native", "windows-native"] }
 image = "0.25"
 url = "2"
-xcap = "0.3.3"
+xcap = "0.9.11"
 base64 = "0.13"
-arboard = { version = "3.7", default-features = false }
-enigo = { version = "0.2.1", default-features = false, features = ["x11rb"] }
+
+[patch.crates-io]
+# pipewire-rs GitLab repo with fixes after v0.10.1
+# Using main branch commit with libspa video info fixes
+# The repo is a workspace with sub-crates in subdirectories
+pipewire-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", rev = "8f8e22120d9e8d80dbd326602747f8f8d20796bc", package = "pipewire-sys" }
+pipewire = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", rev = "8f8e22120d9e8d80dbd326602747f8f8d20796bc", package = "pipewire" }
+libspa-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", rev = "8f8e22120d9e8d80dbd326602747f8f8d20796bc", package = "libspa-sys" }
+libspa = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", rev = "8f8e22120d9e8d80dbd326602747f8f8d20796bc", package = "libspa" }
 
  
