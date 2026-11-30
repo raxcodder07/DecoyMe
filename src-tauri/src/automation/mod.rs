@@ -23,13 +23,14 @@ pub fn send_reply(
     let input_y = calibration
         .input_y
         .ok_or_else(|| "Mark the chat composer position in Settings → Calibration.".to_string())?;
-    let monitor = xcap::Monitor::all()
+    let monitors = xcap::Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
+    let monitor = monitors
         .into_iter()
-        .find(|m| m.id().unwrap_or(0) == calibration.monitor_id)
+        .find(|m| m.id() == calibration.monitor_id)
         .ok_or_else(|| "The calibrated display is no longer connected.".to_string())?;
-    let scale = monitor.scale_factor().unwrap_or(1.0);
-    let x = ((monitor.x().unwrap_or(0) as f32 * scale) as i32) + input_x as i32;
-    let y = ((monitor.y().unwrap_or(0) as f32 * scale) as i32) + input_y as i32;
+    let scale = monitor.scale_factor();
+    let x = ((monitor.x() as f32 * scale) as i32) + input_x as i32;
+    let y = ((monitor.y() as f32 * scale) as i32) + input_y as i32;
 
     let mut clipboard =
         arboard::Clipboard::new().map_err(|e| format!("Could not access the clipboard: {e}"))?;
