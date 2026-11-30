@@ -48,7 +48,7 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
         .into_iter()
         .map(|monitor| DisplayInfo {
             id: monitor.id(),
-            name: monitor.name(),
+            name: monitor.name().to_string(),
             width: monitor.width(),
             height: monitor.height(),
             is_primary: monitor.is_primary(),
