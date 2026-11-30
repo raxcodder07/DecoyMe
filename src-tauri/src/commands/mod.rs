@@ -54,7 +54,7 @@ pub fn list_displays() -> Result<Vec<crate::monitor::DisplayInfo>, String> {
 #[tauri::command]
 pub fn select_monitor(app: AppHandle, monitor_id: u32) -> Result<(), String> {
     let available = xcap::Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
-    if !available.iter().any(|monitor| monitor.id().unwrap_or(0) == monitor_id) {
+    if !available.iter().any(|monitor| monitor.id() == monitor_id) {
         return Err("The selected display is no longer connected.".into());
     }
     if let Some(mut config) = config::load(&app)? {
@@ -424,7 +424,7 @@ fn start_monitor_inner(
     let monitor_id = match config.monitor_id {
         Some(id) => id,
         None => match crate::monitor::primary_monitor() {
-            Ok(monitor) => monitor.id().unwrap_or(0),
+            Ok(monitor) => monitor.id(),
             Err(error) => {
                 monitoring.store(false, Ordering::SeqCst);
                 return Err(error);
