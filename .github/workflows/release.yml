@@ -75,6 +75,15 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Pin libspa/pipewire versions (Linux)
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: |
+          cargo update -p libspa --precise 0.9.2
+          cargo update -p libspa-sys --precise 0.9.2
+          cargo update -p pipewire --precise 0.9.2
+          cargo update -p pipewire-sys --precise 0.9.2
+
       - name: Build and release
         uses: tauri-apps/tauri-action@v1
         env:
