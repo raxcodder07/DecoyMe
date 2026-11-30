@@ -1,6 +1,6 @@
 [package]
 name = "decoyme"
-version = "0.1.26"
+version = "0.1.27"
 description = "Local-first desktop reply companion"
 authors = ["DecoyMe"]
 edition = "2021"
