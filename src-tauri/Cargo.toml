@@ -24,15 +24,9 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 keyring = { version = "3", features = ["linux-native", "windows-native"] }
 image = "0.25"
 url = "2"
-xcap = "0.9.10"
+xcap = "0.3.3"
 base64 = "0.13"
 arboard = { version = "3.7", default-features = false }
-enigo = { version = "0.2.1", default-features = false, features = ["wayland", "x11rb"] }
-
-[patch.crates-io]
-libspa = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", tag = "v0.9.2", package = "libspa" }
-libspa-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", tag = "v0.9.2", package = "libspa-sys" }
-pipewire = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", tag = "v0.9.2", package = "pipewire" }
-pipewire-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", tag = "v0.9.2", package = "pipewire-sys" }
+enigo = { version = "0.2.1", default-features = false, features = ["x11rb"] }
 
  
