@@ -145,6 +145,217 @@ pub fn desktop_guidance() -> Option<String> {
 }
 
 #[tauri::command]
+pub fn check_permissions() -> Result<PermissionStatus, String> {
+    #[cfg(target_os = "linux")]
+    {
+        let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
+        let wayland = session.eq_ignore_ascii_case("wayland")
+            || std::env::var_os("WAYLAND_DISPLAY").is_some();
+        if wayland {
+            // Check if PipeWire is running
+            let pipewire = std::process::Command::new("systemctl")
+                .args(["--user", "is-active", "pipewire"])
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+
+            // Check if portal is available
+            let portal = std::process::Command::new("which")
+                .arg("xdg-desktop-portal")
+                .output()
+                .map(|o| o.status.success())
+                .unwrap_or(false);
+
+            return Ok(PermissionStatus {
+                platform: "linux".into(),
+                wayland: true,
+                screen_capture: PermissionInfo {
+                    required: true,
+                    granted: false, // Can't detect reliably, assume not granted
+                    description: "Screen Recording permission via GNOME Settings or XDG Desktop Portal".into(),
+                    settings_url: Some("gnome-control-center privacy".into()),
+                },
+                input_automation: PermissionInfo {
+                    required: true,
+                    granted: false,
+                    description: "Input automation may require X11/XWayland on Wayland".into(),
+                    settings_url: None,
+                },
+                pipewire_running: pipewire,
+                portal_available: portal,
+            });
+        } else {
+            // X11 - no special permissions needed
+            return Ok(PermissionStatus {
+                platform: "linux".into(),
+                wayland: false,
+                screen_capture: PermissionInfo {
+                    required: false,
+                    granted: true,
+                    description: "X11 screen capture works without special permissions".into(),
+                    settings_url: None,
+                },
+                input_automation: PermissionInfo {
+                    required: false,
+                    granted: true,
+                    description: "X11 input automation works without special permissions".into(),
+                    settings_url: None,
+                },
+                pipewire_running: false,
+                portal_available: false,
+            });
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        // Windows - check if running as admin for global hooks
+        let is_admin = is_elevated().unwrap_or(false);
+        return Ok(PermissionStatus {
+            platform: "windows".into(),
+            wayland: false,
+            screen_capture: PermissionInfo {
+                required: true,
+                granted: true, // Windows screen capture works by default
+                description: "Screen capture works by default on Windows".into(),
+                settings_url: None,
+            },
+            input_automation: PermissionInfo {
+                required: true,
+                granted: is_admin,
+                description: if is_admin {
+                    "Input automation works (running as administrator)".into()
+                } else {
+                    "Input automation may require administrator privileges for global hooks".into()
+                },
+                settings_url: Some("ms-settings:privacy".into()),
+            },
+            pipewire_running: false,
+            portal_available: false,
+        });
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        return Ok(PermissionStatus {
+            platform: "unknown".into(),
+            wayland: false,
+            screen_capture: PermissionInfo {
+                required: false,
+                granted: true,
+                description: "Platform not specifically handled".into(),
+                settings_url: None,
+            },
+            input_automation: PermissionInfo {
+                required: false,
+                granted: true,
+                description: "Platform not specifically handled".into(),
+                settings_url: None,
+            },
+            pipewire_running: false,
+            portal_available: false,
+        });
+    }
+}
+
+#[tauri::command]
+pub fn open_system_settings(section: String) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        match section.as_str() {
+            "screen_capture" => {
+                std::process::Command::new("gnome-control-center")
+                    .arg("privacy")
+                    .spawn()
+                    .map_err(|e| format!("Failed to open GNOME Settings: {e}"))?;
+            }
+            "input_automation" => {
+                // On Linux, input automation usually works without special settings
+                // but we can open keyboard settings
+                std::process::Command::new("gnome-control-center")
+                    .arg("keyboard")
+                    .spawn()
+                    .map_err(|e| format!("Failed to open GNOME Settings: {e}"))?;
+            }
+            "pipewire" => {
+                std::process::Command::new("systemctl")
+                    .args(["--user", "start", "pipewire"])
+                    .spawn()
+                    .map_err(|e| format!("Failed to start PipeWire: {e}"))?;
+            }
+            _ => return Err("Unknown setting section".into()),
+        }
+        Ok(())
+    }
+    #[cfg(target_os = "windows")]
+    {
+        match section.as_str() {
+            "screen_capture" => {
+                // Windows screen capture works by default, no settings needed
+                std::process::Command::new("cmd")
+                    .args(["/C", "start", "ms-settings:privacy"])
+                    .spawn()
+                    .map_err(|e| format!("Failed to open Windows Settings: {e}"))?;
+            }
+            "input_automation" => {
+                std::process::Command::new("cmd")
+                    .args(["/C", "start", "ms-settings:privacy"])
+                    .spawn()
+                    .map_err(|e| format!("Failed to open Windows Settings: {e}"))?;
+            }
+            _ => return Err("Unknown setting section".into()),
+        }
+        Ok(())
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    {
+        Err("Unsupported platform".into())
+    }
+}
+
+#[tauri::command]
+pub fn start_pipewire() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        std::process::Command::new("systemctl")
+            .args(["--user", "start", "pipewire"])
+            .spawn()
+            .map_err(|e| format!("Failed to start PipeWire: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Err("PipeWire is only available on Linux".into())
+    }
+}
+
+#[derive(serde::Serialize)]
+pub struct PermissionStatus {
+    pub platform: String,
+    pub wayland: bool,
+    pub screen_capture: PermissionInfo,
+    pub input_automation: PermissionInfo,
+    pub pipewire_running: bool,
+    pub portal_available: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct PermissionInfo {
+    pub required: bool,
+    pub granted: bool,
+    pub description: String,
+    pub settings_url: Option<String>,
+}
+
+#[cfg(target_os = "windows")]
+fn is_elevated() -> Result<bool, String> {
+    use std::process::Command;
+    let output = Command::new("net")
+        .args(["session"])
+        .output()
+        .map_err(|e| format!("Failed to check elevation: {e}"))?;
+    Ok(output.status.success())
+}
+
+#[tauri::command]
 pub fn save_screen_calibration(
     app: AppHandle,
     calibration: crate::monitor::Calibration,

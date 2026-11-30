@@ -11,6 +11,8 @@ type DisplayInfo = { id: number; name: string; width: number; height: number; is
 type Calibration = { monitorId: number; x: number; y: number; width: number; height: number; screenWidth: number; screenHeight: number; inputX?: number | null; inputY?: number | null };
 type Decision = { newIncomingMessage: boolean; detectedSenderText: string; shouldReply: boolean; replyText: string; needsHumanAttention: boolean; reason: string };
 type SentReply = Decision & { sentAt: number };
+type PermissionInfo = { required: boolean; granted: boolean; description: string; settings_url?: string };
+type PermissionStatus = { platform: string; wayland: boolean; screen_capture: PermissionInfo; input_automation: PermissionInfo; pipewire_running: boolean; portal_available: boolean };
 const defaults: Config = { provider: "OpenAI", model: "gpt-4o-mini", endpoint: "https://api.openai.com/v1", apiKey: "", language: "Match the conversation", persona: "Keep it chill, natural, and concise. Sound like me—not like an assistant.", context: "", replyLength: "Short", typingDelayMs: 2200, autoSend: false, monitorId: null };
 const providerEndpoints: Record<string, string> = {
   OpenAI: "https://api.openai.com/v1",
@@ -149,11 +151,14 @@ function App() {
   const [humanAttention, setHumanAttention] = useState("");
   const [desktopGuidance, setDesktopGuidance] = useState("");
   const [copied, setCopied] = useState(false);
+const [permissions, setPermissions] = useState<PermissionStatus | null>(null);
+const [checkingPermissions, setCheckingPermissions] = useState(false);
 
   useEffect(() => {
     if (native) command<boolean>("is_monitoring").then(setActive).catch(() => {});
     if (native) command<string>("emergency_shortcut").then(setEmergencyShortcut).catch(() => {});
     if (native) command<string|null>("desktop_guidance").then(message => setDesktopGuidance(message ?? "")).catch(() => {});
+    if (native) command<PermissionStatus>("check_permissions").then(setPermissions).catch(() => {});
     const v = new URLSearchParams(location.search).get("view");
     const initialTab = new URLSearchParams(location.search).get("tab");
     if (initialTab) setTab(initialTab);
@@ -500,7 +505,7 @@ function App() {
           <motion.main key="main" className="main-panel" initial={{opacity:0,x:12}} animate={{opacity:1,x:0}} exit={{opacity:0,x:8}}>
             <header className="panel-top"><div className="brand"><img className="brand-mark" src="/decoyme-mark.svg" alt=""/><span>DECOYME</span></div><button className="icon-btn close" onClick={closeMain}><X size={17}/></button></header>
             <div className="panel-title"><div className="eyebrow">YOUR SPACE</div><h2>Make it yours.</h2><p>You're always in control of what gets sent.</p></div>
-            <nav className="tabs">{["Persona","AI connection","Calibration","Safety","Activity"].map((t,i)=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{[<MessageCircle size={14}/>,<Mic2 size={14}/>,<Monitor size={14}/>,<ShieldCheck size={14}/>,<Activity size={14}/>][i]}{t}</button>)}</nav>
+            <nav className="tabs">{["Persona","AI connection","Calibration","Permissions","Safety","Activity"].map((t,i)=><button className={tab===t?"selected":""} key={t} onClick={()=>setTab(t)}>{[<MessageCircle size={14}/>,<Mic2 size={14}/>,<Monitor size={14}/>,<ShieldCheck size={14}/>,<ShieldCheck size={14}/>,<Activity size={14}/>][i]}{t}</button>)}</nav>
             <AnimatePresence mode="wait">
               <motion.section key={tab} className="tab-content" initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-4}}>
                 {tab==="Persona" && (
@@ -559,6 +564,101 @@ function App() {
                     )}
                     {calibration && <div className="calibration-meta">{preview ? "Selection" : "Saved region"} · {calibration.width} × {calibration.height} px{calibration.width < MIN_REGION_WIDTH || calibration.height < MIN_REGION_HEIGHT ? ` (min ${MIN_REGION_WIDTH}×${MIN_REGION_HEIGHT})` : ''}</div>}
                     {error && <div className="inline-error">{error}</div>}
+                  </>
+                )}
+                {tab==="Permissions" && (
+                  <>
+                    <h3>Permissions</h3>
+                    <p className="subtext">DecoyMe needs screen capture and input automation to work. Grant permissions from this page.</p>
+                    {checkingPermissions && <div className="checking-banner">Checking permissions...</div>}
+                    {!checkingPermissions && permissions && (
+                      <>
+                        <div className="permission-section">
+                          <h4>Platform</h4>
+                          <div className="permission-grid">
+                            <div className="permission-item">
+                              <div className="permission-label">Operating System</div>
+                              <div className={`permission-value ${permissions.platform.toLowerCase()}`}>{permissions.platform}</div>
+                            </div>
+                            {permissions.platform === "Linux" && (
+                              <div className="permission-item">
+                                <div className="permission-label">Display Server</div>
+                                <div className={`permission-value ${permissions.wayland ? "wayland" : "x11"}`}>{permissions.wayland ? "Wayland" : "X11"}</div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="permission-section">
+                          <h4>Screen Capture</h4>
+                          <div className="permission-grid">
+                            <div className={`permission-item ${permissions.screen_capture.granted ? "granted" : "denied"}`}>
+                              <div className="permission-label">Status</div>
+                              <div className="permission-value">{permissions.screen_capture.granted ? "Granted" : "Not Granted"}</div>
+                            </div>
+                            <div className="permission-item">
+                              <div className="permission-label">Required</div>
+                              <div className="permission-value">{permissions.screen_capture.required ? "Yes" : "No"}</div>
+                            </div>
+                          </div>
+                          <p className="permission-desc">{permissions.screen_capture.description}</p>
+                          {permissions.screen_capture.settings_url && !permissions.screen_capture.granted && (
+                            <button className="permission-btn" onClick={() => command("open_system_settings", { section: "screen_capture" }).catch(e => setError(String(e)))}>
+                              Open Settings
+                            </button>
+                          )}
+                        </div>
+                        <div className="permission-section">
+                          <h4>Input Automation</h4>
+                          <div className="permission-grid">
+                            <div className={`permission-item ${permissions.input_automation.granted ? "granted" : "denied"}`}>
+                              <div className="permission-label">Status</div>
+                              <div className="permission-value">{permissions.input_automation.granted ? "Granted" : "Not Granted"}</div>
+                            </div>
+                            <div className="permission-item">
+                              <div className="permission-label">Required</div>
+                              <div className="permission-value">{permissions.input_automation.required ? "Yes" : "No"}</div>
+                            </div>
+                          </div>
+                          <p className="permission-desc">{permissions.input_automation.description}</p>
+                          {permissions.input_automation.settings_url && !permissions.input_automation.granted && (
+                            <button className="permission-btn" onClick={() => command("open_system_settings", { section: "input_automation" }).catch(e => setError(String(e)))}>
+                              Open Settings
+                            </button>
+                          )}
+                        </div>
+                        {permissions.platform === "Linux" && permissions.wayland && (
+                          <>
+                            <div className="permission-section">
+                              <h4>Wayland Requirements</h4>
+                              <div className="permission-grid">
+                                <div className={`permission-item ${permissions.pipewire_running ? "granted" : "denied"}`}>
+                                  <div className="permission-label">PipeWire Running</div>
+                                  <div className="permission-value">{permissions.pipewire_running ? "Yes" : "No"}</div>
+                                </div>
+                                <div className={`permission-item ${permissions.portal_available ? "granted" : "denied"}`}>
+                                  <div className="permission-label">XDG Desktop Portal</div>
+                                  <div className="permission-value">{permissions.portal_available ? "Available" : "Not Available"}</div>
+                                </div>
+                              </div>
+                              <p className="permission-desc">Wayland screen capture requires PipeWire and XDG Desktop Portal. Most modern distributions include these by default.</p>
+                              {!permissions.pipewire_running && (
+                                <button className="permission-btn secondary" onClick={() => command("start_pipewire").catch(e => setError(String(e)))}>
+                                  Start PipeWire
+                                </button>
+                              )}
+                            </div>
+                          </>
+                        )}
+                        <div className="permission-section">
+                          <button className="permission-btn secondary" onClick={() => {
+                            setCheckingPermissions(true);
+                            command<PermissionStatus>("check_permissions").then(setPermissions).catch(e => setError(String(e))).finally(() => setCheckingPermissions(false));
+                          }}>
+                            Refresh Permissions
+                          </button>
+                        </div>
+                      </>
+                    )}
                   </>
                 )}
                 {tab==="Safety" && (
