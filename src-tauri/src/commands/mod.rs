@@ -128,7 +128,17 @@ pub fn desktop_guidance() -> Option<String> {
         let wayland = session.eq_ignore_ascii_case("wayland")
             || std::env::var_os("WAYLAND_DISPLAY").is_some();
         if wayland {
-            return Some("Wayland detected. Screen portals and compositor rules may block capture or input; if a feature fails, allow desktop capture or try an X11 session.".into());
+            return Some(
+                "Wayland detected. Screen capture requires explicit permission.\n\n\
+                To fix 'Screenshot failed or canceled':\n\
+                1. Open Settings → Privacy & Security → Screen Recording\n\
+                2. Enable 'DecoyMe' (or allow Screen Recording globally)\n\
+                3. Restart DecoyMe\n\n\
+                If DecoyMe isn't listed, click 'Auto-detect vision and capture screen' \
+                in Calibration — a system portal dialog will appear. Click Allow → select screen → Share.\n\n\
+                Requires: PipeWire + xdg-desktop-portal (install xdg-desktop-portal-gtk if missing).\n\
+                Alternative: Log into an X11 session (Gear icon at login screen → Ubuntu on Xorg).".into()
+            );
         }
     }
     None
