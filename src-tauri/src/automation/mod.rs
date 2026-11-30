@@ -1,6 +1,6 @@
 //! Explicitly calibrated desktop input. Automatic sending is opt-in and only
 //! used during a session the user started from the notch.
-use crate::monitor::Calibration;
+use crate::monitor::{Calibration, monitor_id, monitor_scale_factor, monitor_x, monitor_y};
 use enigo::{Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -26,11 +26,11 @@ pub fn send_reply(
     let monitors = xcap::Monitor::all().map_err(|e| format!("Failed to get monitors: {e}"))?;
     let monitor = monitors
         .into_iter()
-        .find(|m| m.id() == calibration.monitor_id)
+        .find(|m| monitor_id(m) == calibration.monitor_id)
         .ok_or_else(|| "The calibrated display is no longer connected.".to_string())?;
-    let scale = monitor.scale_factor();
-    let x = ((monitor.x() as f32 * scale) as i32) + input_x as i32;
-    let y = ((monitor.y() as f32 * scale) as i32) + input_y as i32;
+    let scale = monitor_scale_factor(&monitor);
+    let x = ((monitor_x(&monitor) as f32 * scale) as i32) + input_x as i32;
+    let y = ((monitor_y(&monitor) as f32 * scale) as i32) + input_y as i32;
 
     let mut clipboard =
         arboard::Clipboard::new().map_err(|e| format!("Could not access the clipboard: {e}"))?;

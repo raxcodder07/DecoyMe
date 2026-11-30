@@ -24,9 +24,17 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 keyring = { version = "3", features = ["linux-native", "windows-native"] }
 image = "0.25"
 url = "2"
-xcap = "0.3.3"
+xcap = "0.9.11"
 base64 = "0.13"
 arboard = { version = "3.7", default-features = false }
 enigo = { version = "0.2.1", default-features = false, features = ["x11rb"] }
+
+# Patch crates.io libspa-sys, libspa, pipewire-sys, pipewire with git versions
+# that have proper bindgen-generated bindings for Wayland screen capture
+[patch.crates-io]
+libspa-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", package = "libspa-sys", rev = "8f8e221" }
+libspa = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", package = "libspa", rev = "8f8e221" }
+pipewire-sys = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", package = "pipewire-sys", rev = "8f8e221" }
+pipewire = { git = "https://gitlab.freedesktop.org/pipewire/pipewire-rs.git", package = "pipewire", rev = "8f8e221" }
 
  
