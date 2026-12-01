@@ -101,12 +101,12 @@ pub fn primary_monitor() -> Result<Monitor, String> {
         .ok_or_else(|| "No display is available for screen capture.".to_string())
 }
 
-pub fn preview(monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
+pub fn preview(target_monitor_id: Option<u32>) -> Result<ScreenPreview, String> {
     let monitors = Monitor::all().map_err(|e| format!("Failed to enumerate displays: {e}"))?;
-    let monitor = match monitor_id {
+    let monitor = match target_monitor_id {
         Some(id) => monitors
             .into_iter()
-            .find(|monitor| monitor_id(&monitor) == id)
+            .find(|monitor| monitor_id(monitor) == id)
             .ok_or_else(|| {
                 "The selected display is no longer connected. Choose another display.".to_string()
             })?,
