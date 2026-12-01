@@ -95,9 +95,10 @@ pub fn displays() -> Result<Vec<DisplayInfo>, String> {
 pub fn primary_monitor() -> Result<Monitor, String> {
     let monitors = Monitor::all().map_err(|e| format!("Failed to enumerate displays: {e}"))?;
     monitors
-        .into_iter()
+        .iter()
         .find(|m| monitor_is_primary(m))
-        .or_else(|| monitors.into_iter().next())
+        .or_else(|| monitors.iter().next())
+        .cloned()
         .ok_or_else(|| "No display is available for screen capture.".to_string())
 }
 
