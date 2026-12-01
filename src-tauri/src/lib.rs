@@ -6,7 +6,7 @@ mod monitor;
 mod vision;
 
 use std::sync::{atomic::AtomicBool, Arc};
-use tauri::{Manager, WebviewWindow};
+use tauri::{LogicalSize, Manager, WebviewWindow, WebviewWindowBuilder, webview::Color};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 pub struct RuntimeState {
@@ -96,20 +96,26 @@ pub fn run() {
                 *configured_shortcut = shortcut.to_string();
             }
             let configured = config::load(app.handle())?.is_some();
-            let (show, hide) = if configured {
-                ("notch", "setup")
-            } else {
-                ("setup", "notch")
-            };
-            if let Some(w) = app.get_webview_window(hide) {
-                w.hide()?;
-            }
-            if let Some(w) = app.get_webview_window(show) {
-                if show == "notch" {
-                    commands::place_notch(&w)?;
+
+            // Hide setup window if configured
+            if configured {
+                if let Some(w) = app.get_webview_window("setup") {
+                    w.hide()?;
                 }
-                w.show()?;
-                w.set_focus()?;
+                // Create notch window dynamically with Wayland-aware settings
+                let notch = create_notch_window(app.handle())?;
+                commands::place_notch(&notch)?;
+                notch.show()?;
+                notch.set_focus()?;
+            } else {
+                // Not configured: show setup, ensure notch is hidden (if it exists)
+                if let Some(w) = app.get_webview_window("notch") {
+                    w.hide()?;
+                }
+                if let Some(w) = app.get_webview_window("setup") {
+                    w.show()?;
+                    w.set_focus()?;
+                }
             }
             commands::install_tray(app)?;
             Ok(())
@@ -119,7 +125,11 @@ pub fn run() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
                     let _ = window.hide();
-                    if let Some(notch) = window.app_handle().get_webview_window("notch") {
+                    let app_handle = window.app_handle();
+                    let notch = app_handle.get_webview_window("notch").or_else(|| {
+                        create_notch_window(app_handle).ok()
+                    });
+                    if let Some(notch) = notch {
                         let _ = commands::place_notch(&notch);
                         let _ = notch.show();
                     }
@@ -156,6 +166,11 @@ pub fn run() {
 
 #[cfg(target_os = "linux")]
 fn configure_linux_rendering() {
+    // Force XWayland backend to avoid Wayland transparent window issues
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        std::env::set_var("GDK_BACKEND", "x11");
+    }
+
     let has_render_device = std::fs::read_dir("/dev/dri")
         .map(|entries| {
             entries
@@ -178,6 +193,52 @@ fn configure_linux_rendering() {
 
 #[cfg(not(target_os = "linux"))]
 fn configure_linux_rendering() {}
+
+/// Detect if running on Wayland (not XWayland)
+pub fn is_wayland() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let session = std::env::var("XDG_SESSION_TYPE").unwrap_or_default();
+        let wayland_display = std::env::var_os("WAYLAND_DISPLAY").is_some();
+        // Check if we're forced to X11 via GDK_BACKEND
+        let forced_x11 = std::env::var("GDK_BACKEND").unwrap_or_default().eq_ignore_ascii_case("x11");
+        session.eq_ignore_ascii_case("wayland") && wayland_display && !forced_x11
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+/// Create the notch window dynamically with appropriate settings for the display server
+pub fn create_notch_window(app: &tauri::AppHandle) -> tauri::Result<WebviewWindow> {
+    let is_wayland = is_wayland();
+    // On Wayland, disable transparency to avoid rendering issues
+    let transparent = !is_wayland;
+
+    if is_wayland {
+        eprintln!("Wayland detected: creating notch window without transparency to avoid rendering issues");
+    }
+
+    let window = WebviewWindowBuilder::new(app, "notch", tauri::WebviewUrl::App("index.html?view=notch".into()))
+        .title("DecoyMe")
+        .inner_size(390.0, 60.0)
+        .decorations(false)
+        .transparent(transparent)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .resizable(false)
+        .shadow(false)
+        .visible(false)
+        .build()?;
+
+    // Set background color for non-transparent mode on Wayland
+    if !transparent {
+        let _ = window.set_background_color(Some(Color(30, 30, 30, 230))); // Semi-transparent dark
+    }
+
+    Ok(window)
+}
 
 #[allow(dead_code)]
 fn _window_type(_: WebviewWindow) {}

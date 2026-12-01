@@ -26,7 +26,10 @@ pub fn save_config(app: AppHandle, config: AppConfig) -> Result<(), String> {
         .and_then(|window| window.is_visible().ok())
         .unwrap_or(false);
     if !main_visible {
-        if let Some(notch) = app.get_webview_window("notch") {
+        let notch = app
+            .get_webview_window("notch")
+            .or_else(|| crate::create_notch_window(&app).ok());
+        if let Some(notch) = notch {
             place_notch(&notch).map_err(|e| e.to_string())?;
             notch.show().map_err(|e| e.to_string())?;
         }
@@ -380,6 +383,7 @@ pub fn load_screen_calibration(
 pub fn set_notch_expanded(app: AppHandle, expanded: bool) -> Result<(), String> {
     let notch = app
         .get_webview_window("notch")
+        .or_else(|| crate::create_notch_window(&app).ok())
         .ok_or_else(|| "Floating notch window is unavailable.".to_string())?;
 
     // Get monitor to check orientation
@@ -683,10 +687,12 @@ pub fn return_to_notch(app: AppHandle) -> Result<(), String> {
     if let Some(main) = app.get_webview_window("main") {
         main.hide().map_err(|e| e.to_string())?;
     }
-    if let Some(notch) = app.get_webview_window("notch") {
-        place_notch(&notch).map_err(|e| e.to_string())?;
-        notch.show().map_err(|e| e.to_string())?;
-    }
+    let notch = app
+        .get_webview_window("notch")
+        .or_else(|| crate::create_notch_window(&app).ok())
+        .ok_or_else(|| "Floating notch window is unavailable.".to_string())?;
+    place_notch(&notch).map_err(|e| e.to_string())?;
+    notch.show().map_err(|e| e.to_string())?;
     Ok(())
 }
 

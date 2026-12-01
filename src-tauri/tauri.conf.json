@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DecoyMe",
-  "version": "0.1.28",
+  "version": "0.1.29",
   "identifier": "app.decoyme.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -23,20 +23,6 @@
         "visible": false
       },
       {
-        "label": "notch",
-        "title": "DecoyMe",
-        "url": "index.html?view=notch",
-        "width": 390,
-        "height": 60,
-        "decorations": false,
-        "transparent": true,
-        "alwaysOnTop": true,
-        "skipTaskbar": true,
-        "resizable": false,
-        "shadow": false,
-        "visible": false
-      },
-      {
         "label": "main",
         "title": "DecoyMe",
         "url": "index.html?view=main",
@@ -47,7 +33,7 @@
         "visible": false
       }
     ],
-    "security": { "capabilities": ["setup", "notch", "main"] }
+    "security": { "capabilities": ["setup", "main"] }
   },
   "bundle": {
     "active": true,
