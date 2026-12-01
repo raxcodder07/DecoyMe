@@ -51,6 +51,7 @@ jobs:
             libdbus-1-dev \
             libpipewire-0.3-dev \
             libspa-0.2-dev \
+            libgbm-dev \
             libwayland-dev \
             libxtst-dev \
             libxkbcommon-dev \
