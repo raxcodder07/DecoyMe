@@ -105,35 +105,35 @@ pub fn preview(target_monitor_id: Option<u32>) -> Result<ScreenPreview, String> 
     let monitors = Monitor::all().map_err(|e| format!("Failed to enumerate displays: {e}"))?;
     let monitor = match target_monitor_id {
         Some(id) => monitors
-            .into_iter()
+            .iter()
             .find(|monitor| monitor_id(monitor) == id)
             .ok_or_else(|| {
                 "The selected display is no longer connected. Choose another display.".to_string()
             })?,
         None => monitors
-            .into_iter()
+            .iter()
             .find(|m| monitor_is_primary(m))
-            .or_else(|| monitors.into_iter().next())
+            .or_else(|| monitors.iter().next())
             .ok_or_else(|| "No display is available for screen capture.".to_string())?,
     };
-    let image = monitor_capture_image(&monitor).map_err(|e| format!("Screen capture failed: {e}"))?;
+    let image = monitor_capture_image(monitor).map_err(|e| format!("Screen capture failed: {e}"))?;
     Ok(ScreenPreview {
         data_url: png_data_url(&image)?,
         width: image.width(),
         height: image.height(),
-        monitor_id: monitor_id(&monitor),
+        monitor_id: monitor_id(monitor),
     })
 }
 
 pub fn capture_region(calibration: &Calibration) -> Result<DynamicImage, String> {
     let monitors = Monitor::all().map_err(|e| format!("Failed to enumerate displays: {e}"))?;
     let monitor = monitors
-        .into_iter()
+        .iter()
         .find(|m| monitor_id(m) == calibration.monitor_id)
         .ok_or_else(|| {
             "The calibrated display is no longer connected. Calibrate again.".to_string()
         })?;
-    let screen = monitor_capture_image(&monitor).map_err(|e| format!("Screen capture failed: {e}"))?;
+    let screen = monitor_capture_image(monitor).map_err(|e| format!("Screen capture failed: {e}"))?;
     validate(calibration, screen.width(), screen.height())?;
     let crop = image::imageops::crop_imm(
         &screen,
