@@ -179,6 +179,16 @@ fn configure_linux_rendering() {
     if std::env::var_os("WAYLAND_DISPLAY").is_some() {
         std::env::remove_var("WAYLAND_DISPLAY");
     }
+    // Also unset XDG_CURRENT_DESKTOP if it indicates Wayland
+    if let Ok(desktop) = std::env::var("XDG_CURRENT_DESKTOP") {
+        if desktop.to_lowercase().contains("wayland") {
+            std::env::remove_var("XDG_CURRENT_DESKTOP");
+        }
+    }
+    // Force xcap to use X11 backend explicitly
+    std::env::set_var("XCAP_BACKEND", "x11");
+    // Disable Wayland-specific features in xcap
+    std::env::set_var("XCAP_DISABLE_WAYLAND", "1");
 
     let has_render_device = std::fs::read_dir("/dev/dri")
         .map(|entries| {

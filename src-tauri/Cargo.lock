@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "decoyme"
-version = "0.1.29"
+version = "0.1.30"
 dependencies = [
  "arboard",
  "base64 0.13.1",
