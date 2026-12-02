@@ -167,8 +167,17 @@ pub fn run() {
 #[cfg(target_os = "linux")]
 fn configure_linux_rendering() {
     // Force XWayland backend to avoid Wayland transparent window issues
+    // Also force X11 for xcap screen capture to avoid "Cannot find required wayland protocol"
     if std::env::var_os("GDK_BACKEND").is_none() {
         std::env::set_var("GDK_BACKEND", "x11");
+    }
+    // Ensure xcap uses X11 capture by making it think we're on X11
+    if std::env::var_os("XDG_SESSION_TYPE").is_none() {
+        std::env::set_var("XDG_SESSION_TYPE", "x11");
+    }
+    // Unset Wayland display to prevent xcap from trying Wayland protocols
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        std::env::remove_var("WAYLAND_DISPLAY");
     }
 
     let has_render_device = std::fs::read_dir("/dev/dri")
